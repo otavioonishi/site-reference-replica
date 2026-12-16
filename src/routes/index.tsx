@@ -7,6 +7,7 @@ import mariana from "@/assets/mariana-fagundes.asset.json";
 import luan from "@/assets/luan-pereira.asset.json";
 import lele from "@/assets/mc-lele-jp.asset.json";
 import pagode from "@/assets/pagode-dos-ex.asset.json";
+import { TicketPicker } from "@/components/ticket-picker";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -80,15 +81,16 @@ function Index() {
           </div>
         </section>
       </main>
-      <dialog className="info-dialog" ref={dialogRef} onCancel={() => setDialog(null)} onClick={event => { if (event.target === event.currentTarget) setDialog(null); }}>
+      <dialog className={dialog === "tickets" ? "info-dialog ticket-dialog" : "info-dialog"} aria-labelledby={dialog === "tickets" ? "ticket-title" : "info-title"} ref={dialogRef} onCancel={() => setDialog(null)} onClick={event => { if (event.target === event.currentTarget) setDialog(null); }}>
         <button className="close-dialog" aria-label="Fechar" onClick={() => setDialog(null)}><X size={20} /></button>
+        {dialog === "tickets" ? <TicketPicker /> : <>
         <span className="dialog-category">Bloco do Gorila</span>
-        <h2>{dialog === "tickets" ? "Comprar ingressos" : dialog === "contact" ? "Contato" : dialog === "login" ? "Login" : "Compartilhar evento"}</h2>
-        {dialog === "tickets" && <p>A página de venda de ingressos será disponibilizada em breve. A compra será feita no site oficial de vendas.</p>}
+        <h2 id="info-title">{dialog === "contact" ? "Contato" : dialog === "login" ? "Login" : "Compartilhar evento"}</h2>
         {dialog === "contact" && <p>O contato oficial da organização será disponibilizado em breve.</p>}
         {dialog === "login" && <p>Não é necessário entrar em uma conta aqui. A compra será feita diretamente na página de venda de ingressos.</p>}
         {dialog === "share" && <><p>Compartilhe o Bloco do Gorila com seus amigos!</p><button className="dialog-action" onClick={copyLink}>{copied ? <><Check size={17} /> Link copiado</> : <><Share size={17} /> Copiar link</>}</button></>}
         {dialog !== "share" && <button className="dialog-action" onClick={() => setDialog(null)}>Entendi</button>}
+        </>}
       </dialog>
     </>
   );

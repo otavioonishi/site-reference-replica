@@ -32,4 +32,4 @@ use the editor.
 ## Project rules
 - Keep the event page in src/routes/index.tsx and its semantic styling tokens in src/styles.css to preserve the reference layout.
 - Store uploaded event artwork and cropped artist portraits as Lovable Assets pointers, not repository binaries.
-- Ticket purchases redirect to an owner-provided external sales URL; do not introduce an internal checkout.
+- Keep ticket selection in src/components/ticket-picker.tsx and cent-based total calculations in src/lib/ticket-selection.ts; include each confirmed fee in the total and do not enable real checkout without its destination.

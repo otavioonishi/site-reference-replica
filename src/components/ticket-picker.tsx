@@ -1,0 +1,59 @@
+import { useState } from "react";
+import { ArrowLeft, ChevronRight, ChevronUp, Plus, Minus } from "lucide-react";
+import { money, passportTickets, ticketTotal } from "@/lib/ticket-selection";
+import passaporte from "@/assets/ingresso-passaporte.asset.json";
+import sabado from "@/assets/ingresso-sabado.asset.json";
+import segunda from "@/assets/ingresso-segunda.asset.json";
+import terca from "@/assets/ingresso-terca.asset.json";
+import loja from "@/assets/ingresso-loja.asset.json";
+
+const options = [
+  { name: "Passaporte", price: "R$ 250,00", image: passaporte.url },
+  { name: "06 de fevereiro - Sábado", price: "R$ 70,00", image: sabado.url },
+  { name: "08 de fevereiro - Segunda", price: "R$ 70,00", image: segunda.url },
+  { name: "09 de fevereiro - Terça", price: "R$ 70,00", image: terca.url },
+  { name: "Loja", price: "R$ 20,00", image: loja.url },
+];
+
+export function TicketPicker() {
+  const [selected, setSelected] = useState<(typeof options)[number] | null>(null);
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const total = ticketTotal(quantities);
+  function changeQuantity(id: string, amount: number) {
+    setQuantities(previous => ({ ...previous, [id]: Math.max(0, (previous[id] ?? 0) + amount) }));
+    setPending(false);
+  }
+  return <div className="ticket-picker">
+    <div className="ticket-scroll">
+      {selected ? <>
+        <div className="ticket-detail-heading"><button className="ticket-back" aria-label="Voltar às opções" onClick={() => { setSelected(null); setPending(false); }}><ArrowLeft size={20} /></button><img src={selected.image} alt="" width="80" height="40" /><h2 id="ticket-title">{selected.name}</h2></div>
+        {selected.name === "Passaporte" ? <div className="ticket-types">
+          {passportTickets.map(ticket => <article className="ticket-type" key={ticket.id}>
+            <h3><strong>{ticket.name}</strong><span> - {ticket.detail}</span></h3>
+            <p>Abadá incluso.</p>
+            <div className="ticket-type-bottom"><div><div className="ticket-type-price"><strong>{money(ticket.price)}</strong><span> + taxa de {money(ticket.fee)}</span></div><span className="ticket-installments">Em até 12x no crédito</span></div>
+              <div className="ticket-quantity">{(quantities[ticket.id] ?? 0) > 0 && <button aria-label={`Remover ${ticket.name}`} onClick={() => changeQuantity(ticket.id, -1)}><Minus size={15} /></button>}<output aria-label={`Quantidade ${ticket.name}`}>{quantities[ticket.id] ?? 0}</output><button aria-label={`Adicionar ${ticket.name}`} onClick={() => changeQuantity(ticket.id, 1)}><Plus size={16} /></button></div>
+            </div>
+          </article>)}
+        </div> : <p className="ticket-pending" role="status">As modalidades de ingresso desta opção ainda não estão disponíveis nesta prévia.</p>}
+        {pending && <p className="ticket-pending" role="status">Esta é uma prévia da seleção. A próxima etapa de compra ainda não está disponível. Nenhuma cobrança foi realizada.</p>}
+      </> : <>
+        <h2 id="ticket-title">Selecione uma opção</h2>
+        <div className="ticket-options">
+          {options.map((option, index) => <button className="ticket-option" key={option.name} onClick={() => setSelected(option)} aria-label={`Selecionar ${option.name}`}>
+            <img src={option.image} alt="" width="280" height="140" loading={index < 2 ? "eager" : "lazy"} />
+            <span className="ticket-option-info"><strong>{option.name}</strong><span>A partir de {option.price}</span></span>
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>)}
+        </div>
+      </>}
+    </div>
+    <div className="ticket-summary">
+      {summaryOpen && <div className="ticket-summary-items">{total === 0 ? "Nenhum ingresso selecionado" : <>{passportTickets.filter(ticket => (quantities[ticket.id] ?? 0) > 0).map(ticket => <p key={ticket.id}>{quantities[ticket.id]} × {ticket.name}<strong>{money((ticket.price + ticket.fee) * (quantities[ticket.id] ?? 0))}</strong></p>)}<span>Taxas incluídas no total.</span></>}</div>}
+      <button className="ticket-total" aria-label="Resumo da seleção" aria-expanded={summaryOpen} onClick={() => setSummaryOpen(!summaryOpen)}><ChevronUp size={16} aria-hidden="true" /><span className="ticket-total-values"><span>Total</span><strong>{money(total)}</strong></span></button>
+      <button className="ticket-continue" disabled={total === 0} onClick={() => setPending(true)}>{total > 0 ? "Continuar" : "Selecione um ingresso"}</button>
+    </div>
+  </div>;
+}
