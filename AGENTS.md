@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Keep the event page in src/routes/index.tsx and its semantic styling tokens in src/styles.css to preserve the reference layout.
+- Store uploaded event artwork and cropped artist portraits as Lovable Assets pointers, not repository binaries.
+- Ticket purchases redirect to an owner-provided external sales URL; do not introduce an internal checkout.
