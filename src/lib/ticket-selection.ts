@@ -1,11 +1,31 @@
-export const passportTickets = [
-  { id: "lounge", name: "Passaporte Lounge Gorila", detail: "Unissex (2º Lote) + Abadá", price: 82000, fee: 8200 },
-  { id: "camarote", name: "Passaporte Camarote Open Gorila", detail: "Unissex (2º Lote) + Abadá", price: 64000, fee: 6400 },
-  { id: "vip", name: "Passaporte Área Vip", detail: "Unissex (1º Lote) + Abadá", price: 25000, fee: 2500 },
-] as const;
+export type Ticket = {
+  id: string;
+  name: string;
+  suffix: string;
+  price: number;
+  fee: number;
+  abada: boolean;
+};
+
+export const ticketGroups = {
+  passaporte: [
+    { id: "passaporte-lounge", name: "Passaporte Lounge Gorila", suffix: " - Unissex (2º Lote) + Abadá", price: 82000, fee: 8200, abada: true },
+    { id: "passaporte-camarote", name: "Passaporte Camarote Open Gorila", suffix: " - Unissex (2º Lote) + Abadá", price: 64000, fee: 6400, abada: true },
+    { id: "passaporte-vip", name: "Passaporte Área Vip", suffix: " - Unissex (1º Lote) + Abadá", price: 25000, fee: 2500, abada: true },
+  ],
+  sabado: [
+    { id: "sabado-lounge", name: "Por dia - Lounge Gorila - 06/02", suffix: " (1º Lote)", price: 22000, fee: 2200, abada: false },
+    { id: "sabado-camarote", name: "Por dia - Camarote Open Gorila - 06/02", suffix: " (1º Lote)", price: 18000, fee: 1800, abada: false },
+    { id: "sabado-vip", name: "Por dia - Área Vip - 06/02", suffix: " (1º Lote)", price: 7000, fee: 700, abada: false },
+  ],
+} as const;
+
+export type GroupId = keyof typeof ticketGroups;
+
+export const allTickets: readonly Ticket[] = Object.values(ticketGroups).flat();
 
 export function ticketTotal(quantities: Record<string, number>) {
-  return passportTickets.reduce((total, ticket) => total + (ticket.price + ticket.fee) * Math.max(0, Math.floor(quantities[ticket.id] ?? 0)), 0);
+  return allTickets.reduce((total, ticket) => total + (ticket.price + ticket.fee) * Math.max(0, Math.floor(quantities[ticket.id] ?? 0)), 0);
 }
 
 export function money(cents: number) {
