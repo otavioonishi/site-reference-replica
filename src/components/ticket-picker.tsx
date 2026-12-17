@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, ChevronUp, Plus, Minus } from "lucide-react";
 import { allTickets, money, ticketGroups, ticketTotal, type GroupId } from "@/lib/ticket-selection";
 import passaporte from "@/assets/ingresso-passaporte.asset.json";
 import sabado from "@/assets/ingresso-sabado.asset.json";
+import domingo from "@/assets/ingresso-domingo.asset.json";
 import segunda from "@/assets/ingresso-segunda.asset.json";
 import terca from "@/assets/ingresso-terca.asset.json";
 import loja from "@/assets/ingresso-loja.asset.json";
@@ -10,6 +11,7 @@ import loja from "@/assets/ingresso-loja.asset.json";
 const options: { name: string; price: string; image: string; group?: GroupId }[] = [
   { name: "Passaporte", price: "R$ 250,00", image: passaporte.url, group: "passaporte" },
   { name: "06 de fevereiro - Sábado", price: "R$ 70,00", image: sabado.url, group: "sabado" },
+  { name: "07 de fevereiro - Domingo", price: "R$ 70,00", image: domingo.url, group: "domingo" },
   { name: "08 de fevereiro - Segunda", price: "R$ 70,00", image: segunda.url },
   { name: "09 de fevereiro - Terça", price: "R$ 70,00", image: terca.url },
   { name: "Loja", price: "R$ 20,00", image: loja.url },
