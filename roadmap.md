@@ -9,4 +9,5 @@
 - [ ] Conectar Contato e Login aos destinos reais — aguardando os dados e links da usuária; por enquanto mostram avisos informativos.
 
 - [x] Reproduzir a nova página de entrada e verificar o caminho até a seleção de ingressos.
-- [ ] Completar as demais seções da entrada — aguardando as imagens e informações da usuária.
+- [ ] Reproduzir e verificar a programação de Atrações por dia da imagem 998.PNG.
+- [ ] Completar as outras seções da entrada — aguardando as imagens e informações da usuária.

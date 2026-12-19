@@ -3,11 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import cover from "@/assets/gorila-capa.asset.json";
 import mark from "@/assets/gorila-marca.asset.json";
-import hariel from "@/assets/mc-hariel.asset.json";
-import mariana from "@/assets/mariana-fagundes.asset.json";
-import luan from "@/assets/luan-pereira.asset.json";
-import lele from "@/assets/mc-lele-jp.asset.json";
-import pagode from "@/assets/pagode-dos-ex.asset.json";
+
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -22,13 +18,16 @@ export const Route = createFileRoute("/")({
 });
 
 const menuItems = ["Line-up 2027", "Atrações", "Onde comprar", "Excursões", "Transparência", "Setores", "O Bloco", "Solidária", "Patrocínio", "Contato"];
-const artists = [
-  { name: "MC Hariel", image: hariel.url },
-  { name: "Mariana Fagundes", image: mariana.url },
-  { name: "Luan Pereira", image: luan.url },
-  { name: "MC Lele JP", image: lele.url },
-  { name: "Pagode dos Ex", image: pagode.url },
+const lineup = [
+  { day: "SÁBADO · 06/02", label: "PRIMEIRO DIA", artists: ["MC Hariel", "Mariana Fagundes", "Di Prima", "DJ Conrado"] },
+  { day: "DOMINGO · 07/02", label: "SEGUNDO DIA", artists: ["Kamisa 10", "DJ Topo", "Quebrac", "Netto e Léo"] },
+  { day: "SEGUNDA · 08/02", label: "TERCEIRO DIA", artists: ["Luan Pereira", "MC Pedrinho", "Pagode dos Ex", "DJ Ozzy"] },
+  { day: "TERÇA · 09/02", label: "QUARTO DIA", artists: ["MC Lele JP", "Pop Mind", "Garage Machine"] },
 ];
+
+function LineupCards() {
+  return <div className="carnival-lineup-grid">{lineup.map(day => <article className="carnival-day-card" key={day.day}><h3>{day.day}</h3><span>{day.label}</span><ul>{day.artists.map(artist => <li key={artist}>{artist}</li>)}</ul></article>)}</div>;
+}
 
 function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -70,8 +69,12 @@ function Home() {
           <img className="carnival-cover" src={cover.url} alt="Bloco do Gorila — Viva o Carnaval de Pinhal" width="370" height="390" fetchPriority="high" />
         </div>
       </section>
-      <section className="carnival-artists" id="atracoes" aria-labelledby="carnival-artists-title"><span className="carnival-label">CARNAVAL 2027</span><h2 id="carnival-artists-title">ATRAÇÕES</h2><div className="carnival-artist-grid">{artists.map(artist => <article key={artist.name}><img src={artist.image} alt="" width="80" height="80" loading="lazy" /><h3>{artist.name}</h3></article>)}</div><Link className="carnival-ticket" to="/ingressos">GARANTA SEU INGRESSO</Link></section>
+      <section className="carnival-artists" id="atracoes" aria-labelledby="carnival-artists-title">
+        <div className="carnival-lineup-inner"><span className="carnival-label">LINE-UP 2027</span><h2 id="carnival-artists-title">ATRAÇÕES</h2><LineupCards />
+          <div className="carnival-lineup-actions"><button className="carnival-ticket" onClick={() => setInfo("Line-up completa 2027")}>VER A LINE-UP COMPLETA</button><p>Programação oficial divulgada no nosso Instagram <a href="https://www.instagram.com/blocodogorila/" target="_blank" rel="noopener noreferrer">@blocodogorila</a>.</p></div>
+        </div>
+      </section>
     </main>
-    <dialog className="info-dialog" aria-labelledby="home-info-title" ref={dialogRef} onCancel={() => setInfo(null)}><button className="close-dialog" aria-label="Fechar" onClick={() => setInfo(null)}><X size={20} /></button><h2 id="home-info-title">{info}</h2><p>As informações desta seção ainda não foram disponibilizadas nesta prévia.</p><button className="dialog-action" onClick={() => setInfo(null)}>Entendi</button></dialog>
+    <dialog className={info === "Line-up completa 2027" ? "info-dialog carnival-lineup-dialog" : "info-dialog"} aria-labelledby="home-info-title" ref={dialogRef} onCancel={() => setInfo(null)}><button className="close-dialog" aria-label="Fechar" onClick={() => setInfo(null)}><X size={20} /></button><h2 id="home-info-title">{info}</h2>{info === "Line-up completa 2027" ? <LineupCards /> : <p>As informações desta seção ainda não foram disponibilizadas nesta prévia.</p>}<button className="dialog-action" onClick={() => setInfo(null)}>Entendi</button></dialog>
   </div>;
 }
