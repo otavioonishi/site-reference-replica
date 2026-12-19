@@ -1,97 +1,77 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, MapPin, Music2, Share, X, ChevronLeft, ChevronRight, Check } from "lucide-react";
-import banner from "@/assets/bloco-do-gorila.asset.json";
+import { Menu, X } from "lucide-react";
+import cover from "@/assets/gorila-capa.asset.json";
+import mark from "@/assets/gorila-marca.asset.json";
 import hariel from "@/assets/mc-hariel.asset.json";
 import mariana from "@/assets/mariana-fagundes.asset.json";
 import luan from "@/assets/luan-pereira.asset.json";
 import lele from "@/assets/mc-lele-jp.asset.json";
 import pagode from "@/assets/pagode-dos-ex.asset.json";
-import { TicketPicker } from "@/components/ticket-picker";
 
 export const Route = createFileRoute("/")({
-  component: Index,
+  component: Home,
   head: () => ({ meta: [
-    { title: "Bloco do Gorila - Yolo" },
-    { name: "description", content: "Viva o Carnaval de Pinhal com o Bloco do Gorila. 06 de fevereiro de 2027, às 19:00, no Estádio José Costa." },
-    { property: "og:title", content: "Bloco do Gorila - Yolo" },
-    { property: "og:description", content: "Viva o Carnaval de Pinhal com o Bloco do Gorila." },
+    { title: "Bloco do Gorila — Carnaval de Pinhal 2027" },
+    { name: "description", content: "Viva o Carnaval de Pinhal: 06, 07, 08 e 09 de fevereiro de 2027 no Estádio José Costa. Garanta seu ingresso para o Bloco do Gorila." },
+    { property: "og:title", content: "Bloco do Gorila — Carnaval 2027" },
+    { property: "og:description", content: "Viva o Carnaval de Pinhal. De 06 a 09 de fevereiro de 2027." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),
 });
 
+const menuItems = ["Line-up 2027", "Atrações", "Onde comprar", "Excursões", "Transparência", "Setores", "O Bloco", "Solidária", "Patrocínio", "Contato"];
 const artists = [
-  { name: "MC Hariel", genre: "Funk", image: hariel.url },
-  { name: "Mariana Fagundes", genre: "Sertanejo", image: mariana.url },
-  { name: "Luan Pereira", genre: "Sertanejo", image: luan.url },
-  { name: "MC Lele JP", genre: "Funk", image: lele.url },
-  { name: "Pagode dos Ex", genre: "Pagode", image: pagode.url },
+  { name: "MC Hariel", image: hariel.url },
+  { name: "Mariana Fagundes", image: mariana.url },
+  { name: "Luan Pereira", image: luan.url },
+  { name: "MC Lele JP", image: lele.url },
+  { name: "Pagode dos Ex", image: pagode.url },
 ];
 
-function Index() {
-  const [dialog, setDialog] = useState<"tickets" | "contact" | "login" | "share" | null>(null);
-  const [copied, setCopied] = useState(false);
+function Home() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [info, setInfo] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const artistsRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => { setReady(true); }, []);
-  useEffect(() => {
-    if (dialog) dialogRef.current?.showModal();
-    else dialogRef.current?.close();
-  }, [dialog]);
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-    } catch { setCopied(false); }
-  }
-
-  return (
-    <>
-      <header className="site-header page-container">
-        <a href="#" className="wordmark" aria-label="Yolo, início">
-          <svg width="25" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M2 10 13 12 16 22 5 20Z M14 8 24 3 31 8 22 15Z M17 19 24 15 22 30 16 25Z" /></svg>
-          <span>yolo</span>
-        </a>
-        <nav aria-label="Navegação principal">
-          <button className="contact-button" onClick={() => setDialog("contact")}>Contato</button>
-          <button className="login-button" onClick={() => setDialog("login")}>Login</button>
+  useEffect(() => { if (info) dialogRef.current?.showModal(); else dialogRef.current?.close(); }, [info]);
+  return <div className="carnival-page">
+    <header className="carnival-header">
+      <div className="carnival-header-inner">
+        <Link className="carnival-brand" to="/" aria-label="Bloco do Gorila, início"><img src={mark.url} alt="" width="34" height="34" /><span>BLOCO DO <b>GORILA</b></span></Link>
+        <button className="carnival-menu-toggle" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} disabled={!ready} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={22} /> : <Menu size={22} />}</button>
+        <nav className={menuOpen ? "carnival-nav is-open" : "carnival-nav"} aria-label="Navegação do Bloco">
+          {menuItems.map(item => item === "Atrações" || item === "Line-up 2027" ? <a key={item} href="#atracoes" onClick={() => setMenuOpen(false)}>{item}</a> : item === "Onde comprar" ? <Link key={item} to="/ingressos">{item}</Link> : <button key={item} onClick={() => { setInfo(item); setMenuOpen(false); }}>{item}</button>)}
+          <Link to="/ingressos" className="carnival-nav-ticket">INGRESSOS</Link>
         </nav>
-      </header>
-      <main className="page-container">
-        <section className="event-layout" aria-label="Detalhes do evento">
-          <img className="event-banner" src={banner.url} alt="Bloco do Gorila: Viva o Carnaval de Pinhal. De 06 a 09 de fevereiro. Garanta o seu ingresso." width="590" height="293" fetchPriority="high" />
-          <div className="event-details">
-            <div className="event-topline">
-              <span className="category"><Music2 size={15} /> General</span>
-              <button className="share-button" aria-label="Compartilhar evento" disabled={!ready} onClick={() => { setCopied(false); setDialog("share"); }}><Share size={17} /></button>
-            </div>
-            <h1>Bloco do Gorila</h1>
-            <div className="detail-card"><CalendarDays size={20} /><div><p>06 de fevereiro de 2027</p><span>Sábado às 19:00</span></div></div>
-            <div className="detail-card"><MapPin size={21} /><div><p>Estádio José Costa</p><span>Espírito Santo Do Pinhal - SP</span></div></div>
-            <button className="buy-button" onClick={() => setDialog("tickets")}>Comprar ingressos</button>
+      </div>
+    </header>
+    <main>
+      <section className="carnival-hero" aria-labelledby="carnival-title">
+        <svg className="carnival-waves" viewBox="0 0 1290 540" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 0H1290V540H0Z" className="wave-base" />
+          <path d="M0 0H255 Q370 95 480 35 T705 10 T940 20 T1110 0 Q1200 75 1290 20V80 Q1180 85 1090 115 T890 65 T660 40 T440 85 T215 80 Q110 40 0 55Z" className="wave-pink" />
+          <path d="M0 55 Q100 35 215 95 T440 105 T655 100 T895 85 T1110 110 Q1200 135 1290 80V138 Q1180 170 1100 172 T880 145 T650 172 T440 155 T210 166 Q90 125 0 137Z" className="wave-orange" />
+          <path d="M0 217 Q100 238 205 275 T425 251 T655 238 T890 260 T1105 218 Q1210 180 1290 196V254 Q1205 241 1100 283 T875 308 T650 285 T425 310 T210 317 Q90 301 0 295Z" className="wave-pink" />
+          <path d="M0 295 Q90 325 210 290 T440 284 T670 315 T890 300 T1100 280 Q1200 240 1290 258V318 Q1190 329 1100 310 T880 347 T660 328 T430 342 T210 350 Q105 395 0 378Z" className="wave-orange" />
+          <path d="M0 460 Q115 382 210 427 T430 420 T660 446 T890 455 T1110 420 Q1220 439 1290 407V464 Q1180 478 1090 459 T880 474 T660 500 T440 502 T220 509 Q100 460 0 507Z" className="wave-pink" />
+          <path d="M0 507 Q120 458 220 510 T440 514 T650 535 T875 490 Q960 483 1080 540H1290V540H0Z" className="wave-red" />
+        </svg>
+        <div className="carnival-hero-inner">
+          <div className="carnival-copy">
+            <span className="carnival-label">CARNAVAL 2027</span>
+            <h1 id="carnival-title">VIVA O<br />CARNAVAL<br />DE <em>PINHAL</em></h1>
+            <div className="carnival-date">FEVEREIRO 2027 · 06, 07, 08 E 09</div>
+            <p>Quatro dias de música, energia, encontros e muita história pra contar no Estádio José Costa. Viva o Carnaval do seu jeito, ao lado de quem faz a festa acontecer: você e a sua galera.</p>
+            <div className="carnival-actions"><Link to="/ingressos" className="carnival-ticket">GARANTA SEU INGRESSO</Link><a href="#atracoes" className="carnival-artists-link">VER ATRAÇÕES</a></div>
           </div>
-        </section>
-        <section className="artists-section" aria-labelledby="artists-heading">
-          <div className="artists-heading"><h2 id="artists-heading">Apresentando</h2><div className="artist-controls"><button aria-label="Artistas anteriores" onClick={() => artistsRef.current?.scrollBy({ left: -250, behavior: "smooth" })}><ChevronLeft size={18} /></button><button aria-label="Próximos artistas" onClick={() => artistsRef.current?.scrollBy({ left: 250, behavior: "smooth" })}><ChevronRight size={18} /></button></div></div>
-          <div className="artist-list" ref={artistsRef}>
-            {artists.map(artist => <article className="artist-card" key={artist.name}><img src={artist.image} alt={artist.name} width="40" height="40" loading="lazy" /><div><h3>{artist.name}</h3><p>{artist.genre}</p></div></article>)}
-          </div>
-        </section>
-      </main>
-      <dialog className={dialog === "tickets" ? "info-dialog ticket-dialog" : "info-dialog"} aria-labelledby={dialog === "tickets" ? "ticket-title" : "info-title"} ref={dialogRef} onCancel={() => setDialog(null)} onClick={event => { if (event.target === event.currentTarget) setDialog(null); }}>
-        <button className="close-dialog" aria-label="Fechar" onClick={() => setDialog(null)}><X size={20} /></button>
-        {dialog === "tickets" ? <TicketPicker /> : <>
-        <span className="dialog-category">Bloco do Gorila</span>
-        <h2 id="info-title">{dialog === "contact" ? "Contato" : dialog === "login" ? "Login" : "Compartilhar evento"}</h2>
-        {dialog === "contact" && <p>O contato oficial da organização será disponibilizado em breve.</p>}
-        {dialog === "login" && <p>Não é necessário entrar em uma conta aqui. A compra será feita diretamente na página de venda de ingressos.</p>}
-        {dialog === "share" && <><p>Compartilhe o Bloco do Gorila com seus amigos!</p><button className="dialog-action" onClick={copyLink}>{copied ? <><Check size={17} /> Link copiado</> : <><Share size={17} /> Copiar link</>}</button></>}
-        {dialog !== "share" && <button className="dialog-action" onClick={() => setDialog(null)}>Entendi</button>}
-        </>}
-      </dialog>
-    </>
-  );
+          <img className="carnival-cover" src={cover.url} alt="Bloco do Gorila — Viva o Carnaval de Pinhal" width="370" height="390" fetchPriority="high" />
+        </div>
+      </section>
+      <section className="carnival-artists" id="atracoes" aria-labelledby="carnival-artists-title"><span className="carnival-label">CARNAVAL 2027</span><h2 id="carnival-artists-title">ATRAÇÕES</h2><div className="carnival-artist-grid">{artists.map(artist => <article key={artist.name}><img src={artist.image} alt="" width="80" height="80" loading="lazy" /><h3>{artist.name}</h3></article>)}</div><Link className="carnival-ticket" to="/ingressos">GARANTA SEU INGRESSO</Link></section>
+    </main>
+    <dialog className="info-dialog" aria-labelledby="home-info-title" ref={dialogRef} onCancel={() => setInfo(null)}><button className="close-dialog" aria-label="Fechar" onClick={() => setInfo(null)}><X size={20} /></button><h2 id="home-info-title">{info}</h2><p>As informações desta seção ainda não foram disponibilizadas nesta prévia.</p><button className="dialog-action" onClick={() => setInfo(null)}>Entendi</button></dialog>
+  </div>;
 }

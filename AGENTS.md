@@ -30,6 +30,6 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Keep the event page in src/routes/index.tsx and its semantic styling tokens in src/styles.css to preserve the reference layout.
+- Keep the promotional entry in src/routes/index.tsx and the Yolo event page in src/routes/ingressos.tsx, with styling tokens in src/styles.css, so entry links lead to the existing ticket flow.
 - Store uploaded event artwork and cropped artist portraits as Lovable Assets pointers, not repository binaries.
 - Keep ticket selection in src/components/ticket-picker.tsx and cent-based total calculations in src/lib/ticket-selection.ts; include each confirmed fee in the total and do not enable real checkout without its destination.

@@ -7,3 +7,6 @@
 - [ ] Completar as modalidades dos dias 08 e 09 de fevereiro e da Loja — aguardando as respectivas referências e valores.
 - [ ] Conectar a continuação da compra — aguardando a próxima tela e o destino real; sem cobranças nesta prévia.
 - [ ] Conectar Contato e Login aos destinos reais — aguardando os dados e links da usuária; por enquanto mostram avisos informativos.
+
+- [x] Reproduzir a nova página de entrada e verificar o caminho até a seleção de ingressos.
+- [ ] Completar as demais seções da entrada — aguardando as imagens e informações da usuária.
