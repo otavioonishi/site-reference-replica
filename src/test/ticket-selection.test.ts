@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { ticketGroups, ticketTotal } from "@/lib/ticket-selection";
 
 describe("Total dos ingressos", () => {
+  it("inclui preço e taxa do Lounge de terça", () => { expect(ticketTotal({ "terca-lounge": 1 })).toBe(24200); });
+  it("inclui preço e taxa do Camarote de terça", () => { expect(ticketTotal({ "terca-camarote": 1 })).toBe(19800); });
+  it("inclui preço e taxa da Área Vip de terça", () => { expect(ticketTotal({ "terca-vip": 1 })).toBe(7700); });
+  it("soma as três modalidades de terça com taxas", () => { expect(ticketTotal({ "terca-lounge": 1, "terca-camarote": 1, "terca-vip": 1 })).toBe(51700); });
   it("começa zerado sem ingressos", () => { expect(ticketTotal({})).toBe(0); });
   it("inclui R$ 20,00 e taxa de R$ 2,00 no Abadá", () => { expect(ticketTotal({ "loja-abada": 1 })).toBe(2200); });
   it("inclui R$ 20,00 e taxa de R$ 2,00 no Copo", () => { expect(ticketTotal({ "loja-copo": 1 })).toBe(2200); });

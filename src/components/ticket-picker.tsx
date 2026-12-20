@@ -13,7 +13,7 @@ const options: { name: string; price: string; image: string; group?: GroupId }[]
   { name: "06 de fevereiro - Sábado", price: "R$ 70,00", image: sabado.url, group: "sabado" },
   { name: "07 de fevereiro - Domingo", price: "R$ 70,00", image: domingo.url, group: "domingo" },
   { name: "08 de fevereiro - Segunda", price: "R$ 70,00", image: segunda.url },
-  { name: "09 de fevereiro - Terça", price: "R$ 70,00", image: terca.url },
+  { name: "09 de fevereiro - Terça", price: "R$ 70,00", image: terca.url, group: "terca" },
   { name: "Loja", price: "R$ 20,00", image: loja.url, group: "loja" },
 ];
 
