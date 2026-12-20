@@ -4,7 +4,8 @@
 - [x] Reproduzir e verificar as modalidades de Passaporte, quantidades e total com taxas da nova imagem.
 - [x] Reproduzir e verificar as modalidades de 06 de fevereiro - Sábado.
 - [x] Colocar 07 de fevereiro - Domingo abaixo de sábado e verificar modalidades, quantidades e total com taxas.
-- [ ] Completar as modalidades dos dias 08 e 09 de fevereiro e da Loja — aguardando as respectivas referências e valores.
+- [ ] Completar as modalidades dos dias 08 e 09 de fevereiro — aguardando as respectivas referências e valores.
+- [x] Reproduzir e verificar a Loja com Abadá, Copo e Combo conforme 09.PNG.
 - [ ] Conectar a continuação da compra — aguardando a próxima tela e o destino real; sem cobranças nesta prévia.
 - [ ] Conectar Contato e Login aos destinos reais — aguardando os dados e links da usuária; por enquanto mostram avisos informativos.
 

@@ -5,6 +5,7 @@ export type Ticket = {
   price: number;
   fee: number;
   abada: boolean;
+  installments?: number;
 };
 
 export const ticketGroups = {
@@ -22,6 +23,11 @@ export const ticketGroups = {
     { id: "domingo-lounge", name: "Por dia - Lounge Gorila - 07/02", suffix: " (1º Lote)", price: 22000, fee: 2200, abada: false },
     { id: "domingo-camarote", name: "Por dia - Camarote Open Gorila - 07/02", suffix: " (1º Lote)", price: 18000, fee: 1800, abada: false },
     { id: "domingo-vip", name: "Por dia - Área Vip - 07/02", suffix: " (1º Lote)", price: 7000, fee: 700, abada: false },
+  ],
+  loja: [
+    { id: "loja-abada", name: "Loja", suffix: " - Abadá", price: 2000, fee: 200, abada: false, installments: 5 },
+    { id: "loja-copo", name: "Loja", suffix: " - Copo", price: 2000, fee: 200, abada: false, installments: 5 },
+    { id: "loja-combo", name: "Loja", suffix: " - Combo abadá + Copo", price: 3500, fee: 350, abada: false, installments: 11 },
   ],
 } as const;
 

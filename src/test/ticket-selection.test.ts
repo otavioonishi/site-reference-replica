@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ticketTotal } from "@/lib/ticket-selection";
+import { ticketGroups, ticketTotal } from "@/lib/ticket-selection";
 
 describe("Total dos ingressos", () => {
   it("começa zerado sem ingressos", () => { expect(ticketTotal({})).toBe(0); });
+  it("inclui R$ 20,00 e taxa de R$ 2,00 no Abadá", () => { expect(ticketTotal({ "loja-abada": 1 })).toBe(2200); });
+  it("inclui R$ 20,00 e taxa de R$ 2,00 no Copo", () => { expect(ticketTotal({ "loja-copo": 1 })).toBe(2200); });
+  it("inclui R$ 35,00 e taxa de R$ 3,50 no Combo", () => { expect(ticketTotal({ "loja-combo": 1 })).toBe(3850); });
+  it("soma quantidades da Loja com ingressos", () => { expect(ticketTotal({ "loja-abada": 2, "loja-copo": 1, "loja-combo": 1, "sabado-vip": 1 })).toBe(18150); });
+  it("mantém 5 parcelas para Abadá e Copo e 11 para Combo", () => { expect(ticketGroups.loja.map(ticket => ticket.installments)).toEqual([5, 5, 11]); });
   it("inclui R$ 820,00 e taxa de R$ 82,00 no Passaporte Lounge", () => { expect(ticketTotal({ "passaporte-lounge": 1 })).toBe(90200); });
   it("inclui R$ 640,00 e taxa de R$ 64,00 no Passaporte Camarote", () => { expect(ticketTotal({ "passaporte-camarote": 1 })).toBe(70400); });
   it("inclui R$ 250,00 e taxa de R$ 25,00 no Passaporte Área Vip", () => { expect(ticketTotal({ "passaporte-vip": 1 })).toBe(27500); });
