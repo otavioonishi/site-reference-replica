@@ -4,7 +4,7 @@
 - [x] Reproduzir e verificar as modalidades de Passaporte, quantidades e total com taxas da nova imagem.
 - [x] Reproduzir e verificar as modalidades de 06 de fevereiro - Sábado.
 - [x] Colocar 07 de fevereiro - Domingo abaixo de sábado e verificar modalidades, quantidades e total com taxas.
-- [ ] Completar as modalidades de 08 de fevereiro — aguardando a referência e os valores.
+- [x] Reproduzir e verificar as modalidades de segunda conforme 119.PNG.
 - [x] Reproduzir e verificar as modalidades de terça conforme 07.PNG.
 - [x] Ajustar e verificar as duas páginas e janelas em telas pequenas, médias, grandes e de pouca altura.
 - [x] Reproduzir e verificar a Loja com Abadá, Copo e Combo conforme 09.PNG.
