@@ -8,7 +8,7 @@
 - [x] Reproduzir e verificar as modalidades de terça conforme 07.PNG.
 - [x] Ajustar e verificar as duas páginas e janelas em telas pequenas, médias, grandes e de pouca altura.
 - [x] Reproduzir e verificar a Loja com Abadá, Copo e Combo conforme 09.PNG.
-- [ ] Conectar a continuação da compra — aguardando a próxima tela e o destino real; sem cobranças nesta prévia.
+- [ ] Conectar a continuação da compra ao AbacatePay — aguardando conexão segura; implementar e testar cobrança e confirmação antes de liberar pagamentos reais.
 - [ ] Conectar Contato e Login aos destinos reais — aguardando os dados e links da usuária; por enquanto mostram avisos informativos.
 
 - [x] Reproduzir a nova página de entrada e verificar o caminho até a seleção de ingressos.
