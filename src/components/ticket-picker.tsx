@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { createTicketPayment, checkTicketPayment } from "@/lib/abacatepay.functions";
+import type { PaymentSelection } from "@/lib/payment-selection";
 import { ArrowLeft, ChevronRight, ChevronUp, Plus, Minus } from "lucide-react";
 import { allTickets, money, ticketGroups, ticketTotal, type GroupId, type Ticket } from "@/lib/ticket-selection";
 import passaporte from "@/assets/ingresso-passaporte.asset.json";
@@ -29,7 +30,7 @@ export function TicketPicker() {
   const [paid, setPaid] = useState(false);
   const createPayment = useServerFn(createTicketPayment);
   const checkPayment = useServerFn(checkTicketPayment);
-  const creation = useMutation({ mutationFn: createPayment, onSuccess: (result, variables) => {
+  const creation = useMutation({ mutationFn: (variables: { data: PaymentSelection }) => createPayment(variables), onSuccess: (result, variables) => {
     if (result.ok) { setPayment({ ...result.payment, accessToken: variables.data.accessToken }); setMessage(""); }
     else setMessage(result.error);
   }, onError: () => setMessage("Não foi possível preparar o pagamento. Tente novamente.") });
