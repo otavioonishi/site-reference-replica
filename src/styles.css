@@ -289,6 +289,10 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ring); outline-
 .selected-ticket-image { width: min(100%, 420px); height: auto; aspect-ratio: 2 / 1; border-radius: 8px; }
 .ticket-scroll .ticket-price { color: var(--primary); }
 .ticket-pending { max-width: 450px; }
+.ticket-payment-link { display: inline-flex; text-decoration: none; }
+.ticket-payment-items { border-block: 1px solid var(--border); padding-block: 10px; }
+.ticket-payment-items p { display: grid; gap: 4px; font-size: 14px; }
+.ticket-quantity button:disabled, .dialog-action:disabled { opacity: .5; cursor: wait; }
 .ticket-detail-heading { display: flex; align-items: center; gap: 8px; margin: -6px 0 16px; padding-right: 20px; }
 .ticket-detail-heading .ticket-back { margin: 0; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--foreground); background: var(--muted); flex-shrink: 0; }
 .ticket-detail-heading img { border-radius: 4px; width: 80px; height: 40px; object-fit: cover; }

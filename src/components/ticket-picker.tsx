@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation } from "@tanstack/react-query";
+import { createTicketPayment, checkTicketPayment } from "@/lib/abacatepay.functions";
 import { ArrowLeft, ChevronRight, ChevronUp, Plus, Minus } from "lucide-react";
 import { allTickets, money, ticketGroups, ticketTotal, type GroupId, type Ticket } from "@/lib/ticket-selection";
 import passaporte from "@/assets/ingresso-passaporte.asset.json";
@@ -21,27 +24,45 @@ export function TicketPicker() {
   const [selected, setSelected] = useState<(typeof options)[number] | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [summaryOpen, setSummaryOpen] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const [payment, setPayment] = useState<{ url: string; total: number; orderId: string; accessToken: string } | null>(null);
+  const [paid, setPaid] = useState(false);
+  const createPayment = useServerFn(createTicketPayment);
+  const checkPayment = useServerFn(checkTicketPayment);
+  const creation = useMutation({ mutationFn: createPayment, onSuccess: (result, variables) => {
+    if (result.ok) { setPayment({ ...result.payment, accessToken: variables.data.accessToken }); setMessage(""); }
+    else setMessage(result.error);
+  }, onError: () => setMessage("Não foi possível preparar o pagamento. Tente novamente.") });
+  const confirmation = useMutation({ mutationFn: checkPayment, onSuccess: result => {
+    if (!result.ok) { setMessage(result.error); return; }
+    setPaid(result.payment.paid);
+    setMessage(result.payment.paid ? "Pagamento de teste confirmado. Nenhum ingresso válido foi emitido." : result.payment.status === "REVIEW" ? "Pagamento em conferência. Não faça outro pagamento." : "O AbacatePay ainda não confirmou o pagamento. Conclua o teste e verifique novamente.");
+  }, onError: () => setMessage("Não foi possível verificar agora. Tente novamente.") });
   const total = ticketTotal(quantities);
   const tickets: readonly Ticket[] | undefined = selected?.group ? ticketGroups[selected.group] : undefined;
   function changeQuantity(id: string, amount: number) {
     setQuantities(previous => ({ ...previous, [id]: Math.max(0, (previous[id] ?? 0) + amount) }));
-    setPending(false);
+    setMessage("");
   }
   return <div className="ticket-picker">
     <div className="ticket-scroll">
-      {selected ? <>
-        <div className="ticket-detail-heading"><button className="ticket-back" aria-label="Voltar às opções" onClick={() => { setSelected(null); setPending(false); }}><ArrowLeft size={20} /></button><img src={selected.image} alt="" width="80" height="40" /><h2 id="ticket-title">{selected.name}</h2></div>
+      {payment ? <>
+        <h2 id="ticket-title">Pagamento de teste</h2>
+        <p>Seu pedido foi preparado com as taxas incluídas. Este teste não emite ingressos válidos.</p>
+        <div className="ticket-payment-items">{allTickets.filter(ticket => (quantities[ticket.id] ?? 0) > 0).map(ticket => <p key={ticket.id}>{quantities[ticket.id]} × {ticket.name}{ticket.suffix}<strong>{money((ticket.price + ticket.fee) * (quantities[ticket.id] ?? 0))}</strong></p>)}</div>
+        <p><strong>Total: {money(payment.total)}</strong></p>
+        {!paid && <><a className="dialog-action ticket-payment-link" href={payment.url} target="_blank" rel="noopener noreferrer">Abrir pagamento no AbacatePay</a><p>O pagamento abre em outra aba. Volte aqui depois de concluir e clique em verificar.</p><button className="dialog-action" disabled={confirmation.isPending} onClick={() => confirmation.mutate({ data: { orderId: payment.orderId, accessToken: payment.accessToken } })}>{confirmation.isPending ? "Verificando…" : "Já paguei: verificar"}</button></>}
+      </> : selected ? <>
+        <div className="ticket-detail-heading"><button className="ticket-back" aria-label="Voltar às opções" disabled={creation.isPending} onClick={() => { setSelected(null); setMessage(""); }}><ArrowLeft size={20} /></button><img src={selected.image} alt="" width="80" height="40" /><h2 id="ticket-title">{selected.name}</h2></div>
         {tickets ? <div className="ticket-types">
           {tickets.map(ticket => <article className="ticket-type" key={ticket.id}>
             <h3><strong>{ticket.name}</strong><span>{ticket.suffix}</span></h3>
             {ticket.abada && <p>Abadá incluso.</p>}
             <div className="ticket-type-bottom"><div><div className="ticket-type-price"><strong>{money(ticket.price)}</strong><span> + taxa de {money(ticket.fee)}</span></div><span className="ticket-installments">Em até {ticket.installments ?? 12}x no crédito</span></div>
-              <div className="ticket-quantity">{(quantities[ticket.id] ?? 0) > 0 && <button aria-label={`Remover ${ticket.name}${selected.group === "loja" ? ticket.suffix : ""}`} onClick={() => changeQuantity(ticket.id, -1)}><Minus size={15} /></button>}<output aria-label={`Quantidade ${ticket.name}${selected.group === "loja" ? ticket.suffix : ""}`}>{quantities[ticket.id] ?? 0}</output><button aria-label={`Adicionar ${ticket.name}${selected.group === "loja" ? ticket.suffix : ""}`} onClick={() => changeQuantity(ticket.id, 1)}><Plus size={16} /></button></div>
+              <div className="ticket-quantity">{(quantities[ticket.id] ?? 0) > 0 && <button disabled={creation.isPending} aria-label={`Remover ${ticket.name}${selected.group === "loja" ? ticket.suffix : ""}`} onClick={() => changeQuantity(ticket.id, -1)}><Minus size={15} /></button>}<output aria-label={`Quantidade ${ticket.name}${selected.group === "loja" ? ticket.suffix : ""}`}>{quantities[ticket.id] ?? 0}</output><button disabled={creation.isPending} aria-label={`Adicionar ${ticket.name}${selected.group === "loja" ? ticket.suffix : ""}`} onClick={() => changeQuantity(ticket.id, 1)}><Plus size={16} /></button></div>
             </div>
           </article>)}
         </div> : <p className="ticket-pending" role="status">As modalidades de ingresso desta opção ainda não estão disponíveis nesta prévia.</p>}
-        {pending && <p className="ticket-pending" role="status">Esta é uma prévia da seleção. A próxima etapa de compra ainda não está disponível. Nenhuma cobrança foi realizada.</p>}
       </> : <>
         <h2 id="ticket-title">Selecione uma opção</h2>
         <div className="ticket-options">
@@ -52,11 +73,12 @@ export function TicketPicker() {
           </button>)}
         </div>
       </>}
+      {message && <p className="ticket-pending" role="status">{message}</p>}
     </div>
     <div className="ticket-summary">
       {summaryOpen && <div className="ticket-summary-items">{total === 0 ? "Nenhum ingresso selecionado" : <>{allTickets.filter(ticket => (quantities[ticket.id] ?? 0) > 0).map(ticket => <p key={ticket.id}>{quantities[ticket.id]} × {ticket.name}{ticket.id.startsWith("loja-") ? ticket.suffix : ""}<strong>{money((ticket.price + ticket.fee) * (quantities[ticket.id] ?? 0))}</strong></p>)}<span>Taxas incluídas no total.</span></>}</div>}
       <button className="ticket-total" aria-label="Resumo da seleção" aria-expanded={summaryOpen} onClick={() => setSummaryOpen(!summaryOpen)}><ChevronUp size={16} aria-hidden="true" /><span className="ticket-total-values"><span>Total</span><strong>{money(total)}</strong></span></button>
-      <button className="ticket-continue" disabled={total === 0} onClick={() => setPending(true)}>{total > 0 ? "Continuar" : "Selecione um ingresso"}</button>
+      {!payment && <button className="ticket-continue" disabled={total === 0 || creation.isPending} onClick={() => { setMessage(""); creation.mutate({ data: { quantities, orderId: crypto.randomUUID(), accessToken: crypto.randomUUID() } }); }}>{creation.isPending ? "Preparando…" : total > 0 ? "Continuar" : "Selecione um ingresso"}</button>}
     </div>
   </div>;
 }

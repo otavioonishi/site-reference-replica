@@ -33,3 +33,4 @@ use the editor.
 - Keep the promotional entry in src/routes/index.tsx and the Yolo event page in src/routes/ingressos.tsx, with styling tokens in src/styles.css, so entry links lead to the existing ticket flow.
 - Store uploaded event artwork and cropped artist portraits as Lovable Assets pointers, not repository binaries.
 - Keep ticket selection in src/components/ticket-picker.tsx and cent-based total calculations in src/lib/ticket-selection.ts; include each confirmed fee in the total and do not enable real checkout without its destination.
+- Keep AbacatePay calls server-only through its connector gateway; validate catalog quantities and totals, store guest orders in Lovable Cloud with no public table access, and require a per-order capability before checking payment. Only test-mode, amount-matched payments may be confirmed until live activation is explicitly requested.
