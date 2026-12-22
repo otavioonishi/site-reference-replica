@@ -34,6 +34,10 @@ export function verifiedPayment(payment: { status: string; amount: number; paidA
   return payment.devMode && payment.status === "PAID" && payment.amount === total && payment.paidAmount === total;
 }
 
+export function verifiedTransparentPayment(payment: { status: string; amount: number; devMode: boolean }, total: number) {
+  return payment.devMode && payment.status === "PAID" && payment.amount === total;
+}
+
 export function safePaymentUrl(value: string) {
   const url = new URL(value);
   if (url.protocol !== "https:" || url.hostname !== "app.abacatepay.com" || !url.pathname.startsWith("/pay/") || url.username || url.password) throw new Error("Endereço de pagamento inválido");

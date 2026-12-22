@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { createTicketPayment, checkTicketPayment } from "@/lib/abacatepay.functions";
 import type { PaymentSelection } from "@/lib/payment-selection";
-import { ArrowLeft, ChevronRight, ChevronUp, Plus, Minus } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, ChevronUp, Copy, Plus, Minus, QrCode } from "lucide-react";
 import { allTickets, money, ticketGroups, ticketTotal, type GroupId, type Ticket } from "@/lib/ticket-selection";
 import passaporte from "@/assets/ingresso-passaporte.asset.json";
 import sabado from "@/assets/ingresso-sabado.asset.json";
@@ -26,13 +26,18 @@ export function TicketPicker() {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [message, setMessage] = useState("");
-  const [payment, setPayment] = useState<{ url: string; total: number; orderId: string; accessToken: string } | null>(null);
+  const [payment, setPayment] = useState<{ qrCode: string; pixCode: string; expiresAt: string; status: string; total: number; orderId: string; accessToken: string } | null>(null);
   const [paid, setPaid] = useState(false);
+  const [copied, setCopied] = useState(false);
   const createPayment = useServerFn(createTicketPayment);
   const checkPayment = useServerFn(checkTicketPayment);
   const creation = useMutation({ mutationFn: (variables: { data: PaymentSelection }) => createPayment(variables), onSuccess: (result, variables) => {
-    if (result.ok) { setPayment({ ...result.payment, accessToken: variables.data.accessToken }); setMessage(""); }
-    else setMessage(result.error);
+    if (result.ok) {
+      setPayment({ ...result.payment, accessToken: variables.data.accessToken });
+      setPaid(result.payment.status === "PAID");
+      setCopied(false);
+      setMessage("");
+    } else setMessage(result.error);
   }, onError: () => setMessage("Não foi possível preparar o pagamento. Tente novamente.") });
   const confirmation = useMutation({ mutationFn: checkPayment, onSuccess: result => {
     if (!result.ok) { setMessage(result.error); return; }
@@ -45,14 +50,35 @@ export function TicketPicker() {
     setQuantities(previous => ({ ...previous, [id]: Math.max(0, (previous[id] ?? 0) + amount) }));
     setMessage("");
   }
+  async function copyPixCode() {
+    if (!payment) return;
+    try {
+      await navigator.clipboard.writeText(payment.pixCode);
+      setCopied(true);
+      setMessage("");
+    } catch {
+      setCopied(false);
+      setMessage("Não foi possível copiar automaticamente. Toque no código e selecione Copiar.");
+    }
+  }
   return <div className="ticket-picker">
     <div className="ticket-scroll">
       {payment ? <>
-        <h2 id="ticket-title">Pagamento de teste</h2>
-        <p>Seu pedido foi preparado com as taxas incluídas. Este teste não emite ingressos válidos.</p>
-        <div className="ticket-payment-items">{allTickets.filter(ticket => (quantities[ticket.id] ?? 0) > 0).map(ticket => <p key={ticket.id}>{quantities[ticket.id]} × {ticket.name}{ticket.suffix}<strong>{money((ticket.price + ticket.fee) * (quantities[ticket.id] ?? 0))}</strong></p>)}</div>
-        <p><strong>Total: {money(payment.total)}</strong></p>
-        {!paid && <><a className="dialog-action ticket-payment-link" href={payment.url} target="_blank" rel="noopener noreferrer">Abrir pagamento no AbacatePay</a><p>O pagamento abre em outra aba. Volte aqui depois de concluir e clique em verificar.</p><button className="dialog-action" disabled={confirmation.isPending} onClick={() => confirmation.mutate({ data: { orderId: payment.orderId, accessToken: payment.accessToken } })}>{confirmation.isPending ? "Verificando…" : "Já paguei: verificar"}</button></>}
+        <div className="ticket-payment-heading"><div><span className="ticket-test-badge">AMBIENTE DE TESTE</span><h2 id="ticket-title">{paid ? "Pagamento confirmado" : "Pague com Pix"}</h2></div><QrCode size={28} aria-hidden="true" /></div>
+        <p>As taxas já estão incluídas. Este teste não movimenta dinheiro nem emite ingressos válidos.</p>
+        {paid ? <div className="ticket-paid" role="status"><Check size={28} /><div><strong>Pagamento de teste aprovado</strong><p>O AbacatePay confirmou o valor total deste pedido.</p></div></div> : <>
+          <div className="ticket-pix-layout">
+            <div className="ticket-pix-qr"><img src={payment.qrCode} alt="QR Code do Pix de teste" width="180" height="180" /><span>Abra o aplicativo do banco e escaneie o QR Code.</span></div>
+            <div className="ticket-pix-instructions">
+              <ol><li>Abra a área Pix do seu banco.</li><li>Escaneie o QR Code ou use o código abaixo.</li><li>Confira o valor e conclua o pagamento de teste.</li></ol>
+              <label htmlFor="pix-copy-code">Pix copia e cola</label>
+              <div className="ticket-pix-copy-row"><textarea id="pix-copy-code" aria-label="Código Pix copia e cola" readOnly value={payment.pixCode} onFocus={event => event.currentTarget.select()} /><button className="dialog-action ticket-pix-copy" onClick={copyPixCode}>{copied ? <><Check size={17} /> Código copiado</> : <><Copy size={17} /> Copiar código</>}</button></div>
+              <p className="ticket-pix-expiry">Válido até {new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(payment.expiresAt))}.</p>
+            </div>
+          </div>
+          <div className="ticket-payment-items">{allTickets.filter(ticket => (quantities[ticket.id] ?? 0) > 0).map(ticket => <p key={ticket.id}>{quantities[ticket.id]} × {ticket.name}{ticket.suffix}<strong>{money((ticket.price + ticket.fee) * (quantities[ticket.id] ?? 0))}</strong></p>)}</div>
+          <button className="dialog-action" disabled={confirmation.isPending} onClick={() => confirmation.mutate({ data: { orderId: payment.orderId, accessToken: payment.accessToken } })}>{confirmation.isPending ? "Verificando…" : "Já paguei: verificar"}</button>
+        </>}
       </> : selected ? <>
         <div className="ticket-detail-heading"><button className="ticket-back" aria-label="Voltar às opções" disabled={creation.isPending} onClick={() => { setSelected(null); setMessage(""); }}><ArrowLeft size={20} /></button><img src={selected.image} alt="" width="80" height="40" /><h2 id="ticket-title">{selected.name}</h2></div>
         {tickets ? <div className="ticket-types">

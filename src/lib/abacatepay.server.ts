@@ -1,9 +1,17 @@
 import { z } from "zod";
-import { paymentItems, paymentInstallments, safePaymentUrl, verifiedPayment, type PaymentAccess, type PaymentSelection } from "./payment-selection";
+import { verifiedTransparentPayment, type PaymentAccess, type PaymentSelection } from "./payment-selection";
 import { ticketTotal } from "./ticket-selection";
 
-const productSchema = z.object({ id: z.string(), price: z.number().int(), devMode: z.boolean(), status: z.string() });
-const checkoutSchema = z.object({ id: z.string(), url: z.string(), amount: z.number().int(), paidAmount: z.number().nullable(), status: z.string(), devMode: z.boolean() });
+const transparentSchema = z.object({
+  id: z.string().regex(/^pix_char_/),
+  amount: z.number().int().positive(),
+  status: z.string(),
+  devMode: z.boolean(),
+  brCode: z.string().min(20).max(4096),
+  brCodeBase64: z.string().max(200000).regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/),
+  expiresAt: z.string().datetime(),
+});
+type TransparentPayment = z.infer<typeof transparentSchema>;
 
 async function provider(path: string, body?: object) {
   const key = process.env["UDC_ABACATEPAY_API_KEY"];
@@ -18,10 +26,12 @@ async function provider(path: string, body?: object) {
   const payload = await response.json() as { success?: boolean; error?: unknown; data?: unknown };
   if (!response.ok || !payload.success) {
     // Never log raw provider responses: they may contain private customer data or echoed credentials.
-    if (payload.error === "Product not found") return null;
-    if (payload.error === "Product with externalId already exists") return null;
     console.error("AbacatePay request failed", { status: response.status, endpoint: path.split("?")[0] });
-    throw new Error(`Não foi possível concluir a solicitação ao AbacatePay (${response.status}). Confira as permissões de pagamentos e produtos da conexão.`);
+    if (typeof payload.error === "string" && payload.error.includes("Insufficient permissions")) {
+      throw new Error("A conexão precisa das permissões para criar e consultar pagamentos Pix no site.");
+    }
+    if (payload.error === "PIX is not available for this store") throw new Error("O Pix ainda não está liberado nesta conta do AbacatePay.");
+    throw new Error(`Não foi possível concluir a solicitação ao AbacatePay (${response.status}). Confira a conexão e tente novamente.`);
   }
   return payload.data;
 }
@@ -31,37 +41,43 @@ async function accessHash(value: string) {
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function getTransparentPayment(providerId: string) {
+  return transparentSchema.parse(await provider(`transparents/get?id=${encodeURIComponent(providerId)}`));
+}
+
+function paymentResult(payment: TransparentPayment, total: number, orderId: string) {
+  if (!payment.devMode || payment.amount !== total) throw new Error("O pagamento retornado não corresponde ao pedido de teste.");
+  return { qrCode: payment.brCodeBase64, pixCode: payment.brCode, expiresAt: payment.expiresAt, status: payment.status, total, orderId };
+}
+
 export async function createPayment(data: PaymentSelection) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const hash = await accessHash(data.accessToken);
   const total = ticketTotal(data.quantities);
   const inserted = await supabaseAdmin.from("ticket_orders").insert({ id: data.orderId, access_hash: hash, quantities: data.quantities, total_cents: total });
   if (inserted.error) {
-    const existing = await supabaseAdmin.from("ticket_orders").select("access_hash, payment_url, total_cents, status").eq("id", data.orderId).maybeSingle();
+    const existing = await supabaseAdmin.from("ticket_orders").select("access_hash, provider_id, total_cents, status").eq("id", data.orderId).maybeSingle();
     if (!existing.data || existing.data.access_hash !== hash || existing.data.total_cents !== total) throw new Error("Não foi possível preparar o pedido.");
-    if (existing.data.payment_url && existing.data.status !== "FAILED") return { url: safePaymentUrl(existing.data.payment_url), total, orderId: data.orderId };
+    if (existing.data.provider_id && existing.data.status !== "FAILED") {
+      return paymentResult(await getTransparentPayment(existing.data.provider_id), total, data.orderId);
+    }
     throw new Error("Este pedido já está em processamento. Aguarde ou inicie uma nova seleção.");
   }
   try {
-    const items: { id: string; quantity: number }[] = [];
-    for (const item of paymentItems(data.quantities)) {
-      const query = `products/get?externalId=${encodeURIComponent(item.externalId)}`;
-      let raw = await provider(query);
-      if (!raw) {
-        raw = await provider("products/create", { externalId: item.externalId, name: `Bloco do Gorila — ${item.ticket.name}${item.ticket.suffix}`, price: item.unitPrice, currency: "BRL", description: "Preço do ingresso ou produto com a taxa de serviço já incluída." });
-        if (!raw) raw = await provider(query);
-      }
-      const product = productSchema.parse(raw);
-      if (!product.devMode) throw new Error("Esta etapa aceita apenas pagamentos de teste. Cadastre uma conexão de teste no AbacatePay.");
-      if (product.price !== item.unitPrice || product.status !== "ACTIVE") throw new Error("O preço ou a disponibilidade do ingresso no AbacatePay não confere.");
-      items.push({ id: product.id, quantity: item.quantity });
-    }
-    const checkout = checkoutSchema.parse(await provider("checkouts/create", { items, methods: ["PIX", "CARD"], externalId: data.orderId, card: { maxInstallments: paymentInstallments(data.quantities), passFeesToCustomer: false } }));
-    if (!checkout.devMode || checkout.amount !== total) throw new Error("O pagamento retornado não corresponde ao pedido de teste.");
-    const url = safePaymentUrl(checkout.url);
-    const updated = await supabaseAdmin.from("ticket_orders").update({ provider_id: checkout.id, payment_url: url, status: checkout.status, dev_mode: checkout.devMode }).eq("id", data.orderId).eq("access_hash", hash);
-    if (updated.error) throw new Error("O pagamento foi preparado, mas não foi possível registrar o pedido. Não tente pagar novamente.");
-    return { url, total, orderId: data.orderId };
+    const payment = transparentSchema.parse(await provider("transparents/create", {
+      method: "PIX",
+      data: {
+        amount: total,
+        description: `Bloco do Gorila - pedido ${data.orderId}`,
+        expiresIn: 3600,
+        externalId: data.orderId,
+        metadata: { orderId: data.orderId },
+      },
+    }));
+    const result = paymentResult(payment, total, data.orderId);
+    const updated = await supabaseAdmin.from("ticket_orders").update({ provider_id: payment.id, status: payment.status, dev_mode: payment.devMode }).eq("id", data.orderId).eq("access_hash", hash);
+    if (updated.error) throw new Error("O Pix foi preparado, mas não foi possível registrar o pedido. Não tente pagar novamente.");
+    return result;
   } catch (error) {
     await supabaseAdmin.from("ticket_orders").update({ status: "FAILED" }).eq("id", data.orderId).is("provider_id", null);
     throw error;
@@ -73,10 +89,11 @@ export async function checkPayment(data: PaymentAccess) {
   const hash = await accessHash(data.accessToken);
   const order = await supabaseAdmin.from("ticket_orders").select("provider_id, total_cents, dev_mode").eq("id", data.orderId).eq("access_hash", hash).maybeSingle();
   if (order.error || !order.data?.provider_id) throw new Error("Pedido não encontrado ou acesso inválido.");
-  const checkout = checkoutSchema.parse(await provider(`checkouts/get?id=${encodeURIComponent(order.data.provider_id)}`));
-  const paid = verifiedPayment(checkout, order.data.total_cents);
-  if (checkout.amount !== order.data.total_cents || !checkout.devMode) throw new Error("O pagamento não corresponde ao pedido.");
-  const updated = await supabaseAdmin.from("ticket_orders").update({ status: paid ? "PAID" : checkout.status === "PAID" ? "REVIEW" : checkout.status }).eq("id", data.orderId).eq("access_hash", hash);
+  const payment = await getTransparentPayment(order.data.provider_id);
+  if (!order.data.dev_mode || payment.amount !== order.data.total_cents || !payment.devMode) throw new Error("O pagamento não corresponde ao pedido de teste.");
+  const paid = verifiedTransparentPayment(payment, order.data.total_cents);
+  const status = paid ? "PAID" : payment.status === "PAID" ? "REVIEW" : payment.status;
+  const updated = await supabaseAdmin.from("ticket_orders").update({ status }).eq("id", data.orderId).eq("access_hash", hash);
   if (updated.error) throw new Error("Não foi possível registrar a confirmação. Tente verificar novamente.");
-  return { paid, status: paid ? "PAID" : checkout.status === "PAID" ? "REVIEW" : checkout.status };
+  return { paid, status };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paymentSelectionSchema, paymentItems, paymentInstallments, verifiedPayment, safePaymentUrl } from "@/lib/payment-selection";
+import { paymentSelectionSchema, paymentItems, paymentInstallments, verifiedPayment, verifiedTransparentPayment, safePaymentUrl } from "@/lib/payment-selection";
 
 const access = { orderId: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", accessToken: "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb" };
 describe("Pagamento de ingressos", () => {
@@ -13,5 +13,8 @@ describe("Pagamento de ingressos", () => {
   it("não confirma apenas pelo retorno de uma página de sucesso", () => { expect(verifiedPayment({ status: "PENDING", amount: 7700, paidAmount: null, devMode: true }, 7700)).toBe(false); });
   it("não confirma valores ou ambientes diferentes", () => { expect(verifiedPayment({ status: "PAID", amount: 7700, paidAmount: 7000, devMode: true }, 7700)).toBe(false); expect(verifiedPayment({ status: "PAID", amount: 7700, paidAmount: 7700, devMode: false }, 7700)).toBe(false); });
   it("confirma pagamento de teste com preço e taxa completos", () => { expect(verifiedPayment({ status: "PAID", amount: 7700, paidAmount: 7700, devMode: true }, 7700)).toBe(true); });
+  it("não confirma o Pix interno enquanto estiver pendente", () => { expect(verifiedTransparentPayment({ status: "PENDING", amount: 7700, devMode: true }, 7700)).toBe(false); });
+  it("não confirma o Pix interno com valor diferente ou fora do modo teste", () => { expect(verifiedTransparentPayment({ status: "PAID", amount: 7000, devMode: true }, 7700)).toBe(false); expect(verifiedTransparentPayment({ status: "PAID", amount: 7700, devMode: false }, 7700)).toBe(false); });
+  it("confirma o Pix interno de teste com o valor completo", () => { expect(verifiedTransparentPayment({ status: "PAID", amount: 7700, devMode: true }, 7700)).toBe(true); });
   it("só permite a página oficial de pagamento", () => { expect(safePaymentUrl("https://app.abacatepay.com/pay/bill_test")).toBe("https://app.abacatepay.com/pay/bill_test"); expect(() => safePaymentUrl("https://example.com/pay/test")).toThrow(); });
 });

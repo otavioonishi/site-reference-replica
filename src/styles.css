@@ -290,6 +290,23 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ring); outline-
 .ticket-scroll .ticket-price { color: var(--primary); }
 .ticket-pending { max-width: 450px; }
 .ticket-payment-link { display: inline-flex; text-decoration: none; }
+.ticket-payment-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-right: 24px; }
+.ticket-payment-heading > svg { color: var(--primary); flex-shrink: 0; }
+.ticket-test-badge { display: inline-block; margin-bottom: 6px; padding: 3px 8px; border-radius: 12px; background: var(--accent); color: var(--accent-foreground); font-size: 10px; font-weight: 800; letter-spacing: .5px; }
+.ticket-pix-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: center; gap: 20px; margin: 16px 0; }
+.ticket-pix-qr { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.ticket-pix-qr img { display: block; width: 180px; height: 180px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); }
+.ticket-pix-qr span { color: var(--muted-foreground); font-size: 11px; text-align: center; }
+.ticket-pix-instructions { min-width: 0; }
+.ticket-pix-instructions ol { margin: 0 0 12px; padding-left: 20px; color: var(--muted-foreground); font-size: 13px; line-height: 1.6; }
+.ticket-pix-instructions label { display: block; margin-bottom: 5px; color: var(--foreground); font-size: 12px; font-weight: 700; }
+.ticket-pix-copy-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.ticket-pix-copy-row textarea { min-width: 0; height: 44px; resize: none; overflow: hidden; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted); color: var(--muted-foreground); font: 11px/18px monospace; white-space: nowrap; }
+.ticket-pix-copy { min-height: 44px; margin: 0; padding: 10px 14px; white-space: nowrap; }
+.ticket-pix-expiry { margin: 10px 0 0; font-size: 12px; }
+.ticket-paid { display: flex; align-items: center; gap: 12px; margin: 20px 0; padding: 18px; border: 1px solid var(--primary); border-radius: 10px; background: var(--accent); color: var(--accent-foreground); }
+.ticket-paid > svg { flex-shrink: 0; }
+.ticket-paid p { margin: 0; color: inherit; }
 .ticket-payment-items { border-block: 1px solid var(--border); padding-block: 10px; }
 .ticket-payment-items p { display: grid; gap: 4px; font-size: 14px; }
 .ticket-quantity button:disabled, .dialog-action:disabled { opacity: .5; cursor: wait; }
@@ -327,6 +344,11 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ring); outline-
   .ticket-summary { padding: 14px 10px; gap: 8px; }
   .ticket-total { gap: 10px; }
   .ticket-continue { font-size: 12px; padding: 12px; }
+}
+@media (max-width: 480px) {
+  .ticket-pix-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .ticket-pix-copy-row { grid-template-columns: minmax(0, 1fr); }
+  .ticket-pix-copy { width: 100%; }
 }
 @media (max-width: 700px) {
   .page-container { width: calc(100% - 32px); }

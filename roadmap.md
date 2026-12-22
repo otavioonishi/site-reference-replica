@@ -8,7 +8,8 @@
 - [x] Reproduzir e verificar as modalidades de terça conforme 07.PNG.
 - [x] Ajustar e verificar as duas páginas e janelas em telas pequenas, médias, grandes e de pouca altura.
 - [x] Reproduzir e verificar a Loja com Abadá, Copo e Combo conforme 09.PNG.
-- [ ] Conectar a continuação da compra ao AbacatePay — aguardando conexão segura; implementar e testar cobrança e confirmação antes de liberar pagamentos reais.
+- [x] Mostrar o Pix dentro do próprio site com AbacatePay — QR Code, cópia e confirmação testados no computador e no celular em modo teste.
+- [ ] Liberar cobranças reais — aguardando pedido explícito de ativação e definição da entrega dos ingressos.
 - [ ] Conectar Contato e Login aos destinos reais — aguardando os dados e links da usuária; por enquanto mostram avisos informativos.
 
 - [x] Reproduzir a nova página de entrada e verificar o caminho até a seleção de ingressos.
