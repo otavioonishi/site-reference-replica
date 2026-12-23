@@ -16,4 +16,4 @@
 - [x] Reproduzir e verificar a programação de Atrações por dia da imagem 998.PNG.
 - [ ] Completar as outras seções da entrada — aguardando as imagens e informações da usuária.
 
-- [ ] Trocar AbacatePay por MisticPay mantendo Pix no site — aguardando novas credenciais na conexão segura e autorização para cobranças reais.
+- [ ] Trocar AbacatePay por MisticPay e ativar Pix real dentro do site — autorização recebida; bloqueado pela recusa das credenciais na verificação da MisticPay (401 INVALID_API_CREDENTIAL). Nenhuma conexão foi criada.
