@@ -15,3 +15,5 @@
 - [x] Reproduzir a nova página de entrada e verificar o caminho até a seleção de ingressos.
 - [x] Reproduzir e verificar a programação de Atrações por dia da imagem 998.PNG.
 - [ ] Completar as outras seções da entrada — aguardando as imagens e informações da usuária.
+
+- [ ] Trocar AbacatePay por MisticPay mantendo Pix no site — aguardando novas credenciais na conexão segura e autorização para cobranças reais.
