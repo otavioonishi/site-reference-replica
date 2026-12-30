@@ -9,11 +9,12 @@
 - [x] Ajustar e verificar as duas páginas e janelas em telas pequenas, médias, grandes e de pouca altura.
 - [x] Reproduzir e verificar a Loja com Abadá, Copo e Combo conforme 09.PNG.
 - [x] Mostrar o Pix dentro do próprio site com AbacatePay — QR Code, cópia e confirmação testados no computador e no celular em modo teste.
-- [ ] Liberar cobranças reais — aguardando pedido explícito de ativação e definição da entrega dos ingressos.
+- [ ] Liberar cobranças reais — autorização para Pix real recebida; aguardando a definição da entrega dos ingressos após a confirmação do pagamento.
 - [ ] Conectar Contato e Login aos destinos reais — aguardando os dados e links da usuária; por enquanto mostram avisos informativos.
 
 - [x] Reproduzir a nova página de entrada e verificar o caminho até a seleção de ingressos.
 - [x] Reproduzir e verificar a programação de Atrações por dia da imagem 998.PNG.
 - [ ] Completar as outras seções da entrada — aguardando as imagens e informações da usuária.
 
-- [ ] Trocar AbacatePay por MisticPay e ativar Pix real dentro do site — autorização recebida; bloqueado pela recusa das credenciais na verificação da MisticPay (401 INVALID_API_CREDENTIAL). Nenhuma conexão foi criada.
+- [x] Trocar AbacatePay por MisticPay no código — integração server-only implementada (nome/CPF do pagador, QR Code, copia e cola, conferência de valor) e credenciais `pk_/sk_` validadas na API da MisticPay.
+- [ ] Ativar Pix real no site publicado — cadastrar `MISTICPAY_PUBLIC_KEY` e `MISTICPAY_SECRET_KEY` em More → Settings → Secrets no Lovable e publicar (o Lovable já injeta `SUPABASE_SERVICE_ROLE_KEY` no servidor); depois testar criação e confirmação de um Pix real.

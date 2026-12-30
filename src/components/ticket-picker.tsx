@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
-import { createTicketPayment, checkTicketPayment } from "@/lib/abacatepay.functions";
-import type { PaymentSelection } from "@/lib/payment-selection";
+import { createMisticPayment, checkMisticPayment } from "@/lib/misticpay.functions";
+import type { MisticPaymentSelection } from "@/lib/payment-selection";
 import { ArrowLeft, Check, ChevronRight, ChevronUp, Copy, Plus, Minus, QrCode } from "lucide-react";
 import { allTickets, money, ticketGroups, ticketTotal, type GroupId, type Ticket } from "@/lib/ticket-selection";
 import passaporte from "@/assets/ingresso-passaporte.asset.json";
@@ -21,17 +21,28 @@ const options: { name: string; price: string; image: string; group?: GroupId }[]
   { name: "Loja", price: "R$ 20,00", image: loja.url, group: "loja" },
 ];
 
+function formatCpf(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
+
 export function TicketPicker() {
   const [selected, setSelected] = useState<(typeof options)[number] | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [payerOpen, setPayerOpen] = useState(false);
+  const [payerName, setPayerName] = useState("");
+  const [payerDocument, setPayerDocument] = useState("");
   const [message, setMessage] = useState("");
-  const [payment, setPayment] = useState<{ qrCode: string; pixCode: string; expiresAt: string; status: string; total: number; orderId: string; accessToken: string } | null>(null);
+  const [payment, setPayment] = useState<{ qrCode: string; pixCode: string; expiresAt: string | null; status: string; total: number; orderId: string; accessToken: string } | null>(null);
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
-  const createPayment = useServerFn(createTicketPayment);
-  const checkPayment = useServerFn(checkTicketPayment);
-  const creation = useMutation({ mutationFn: (variables: { data: PaymentSelection }) => createPayment(variables), onSuccess: (result, variables) => {
+  const createPayment = useServerFn(createMisticPayment);
+  const checkPayment = useServerFn(checkMisticPayment);
+  const creation = useMutation({ mutationFn: (variables: { data: MisticPaymentSelection }) => createPayment(variables), onSuccess: (result, variables) => {
     if (result.ok) {
       setPayment({ ...result.payment, accessToken: variables.data.accessToken });
       setPaid(result.payment.status === "PAID");
@@ -42,7 +53,7 @@ export function TicketPicker() {
   const confirmation = useMutation({ mutationFn: checkPayment, onSuccess: result => {
     if (!result.ok) { setMessage(result.error); return; }
     setPaid(result.payment.paid);
-    setMessage(result.payment.paid ? "Pagamento de teste confirmado. Nenhum ingresso válido foi emitido." : result.payment.status === "REVIEW" ? "Pagamento em conferência. Não faça outro pagamento." : "O AbacatePay ainda não confirmou o pagamento. Conclua o teste e verifique novamente.");
+    setMessage(result.payment.paid ? "Pagamento confirmado pela MisticPay. O valor do pedido foi conferido." : result.payment.status === "REVIEW" ? "Pagamento em conferência. Não faça outro pagamento." : "A MisticPay ainda não confirmou o pagamento. Conclua o Pix e verifique novamente.");
   }, onError: () => setMessage("Não foi possível verificar agora. Tente novamente.") });
   const total = ticketTotal(quantities);
   const tickets: readonly Ticket[] | undefined = selected?.group ? ticketGroups[selected.group] : undefined;
@@ -64,21 +75,29 @@ export function TicketPicker() {
   return <div className="ticket-picker">
     <div className="ticket-scroll">
       {payment ? <>
-        <div className="ticket-payment-heading"><div><span className="ticket-test-badge">AMBIENTE DE TESTE</span><h2 id="ticket-title">{paid ? "Pagamento confirmado" : "Pague com Pix"}</h2></div><QrCode size={28} aria-hidden="true" /></div>
-        <p>As taxas já estão incluídas. Este teste não movimenta dinheiro nem emite ingressos válidos.</p>
-        {paid ? <div className="ticket-paid" role="status"><Check size={28} /><div><strong>Pagamento de teste aprovado</strong><p>O AbacatePay confirmou o valor total deste pedido.</p></div></div> : <>
+        <div className="ticket-payment-heading"><div><span className="ticket-test-badge">PIX · MISTICPAY</span><h2 id="ticket-title">{paid ? "Pagamento confirmado" : "Pague com Pix"}</h2></div><QrCode size={28} aria-hidden="true" /></div>
+        <p>As taxas já estão incluídas. Confira o valor antes de concluir o pagamento.</p>
+        {paid ? <div className="ticket-paid" role="status"><Check size={28} /><div><strong>Pagamento aprovado</strong><p>A MisticPay confirmou o valor total deste pedido.</p></div></div> : <>
           <div className="ticket-pix-layout">
-            <div className="ticket-pix-qr"><img src={payment.qrCode} alt="QR Code do Pix de teste" width="180" height="180" /><span>Abra o aplicativo do banco e escaneie o QR Code.</span></div>
+            <div className="ticket-pix-qr"><img src={payment.qrCode} alt="QR Code Pix" width="180" height="180" /><span>Abra o aplicativo do banco e escaneie o QR Code.</span></div>
             <div className="ticket-pix-instructions">
-              <ol><li>Abra a área Pix do seu banco.</li><li>Escaneie o QR Code ou use o código abaixo.</li><li>Confira o valor e conclua o pagamento de teste.</li></ol>
+              <ol><li>Abra a área Pix do seu banco.</li><li>Escaneie o QR Code ou use o código abaixo.</li><li>Confira o valor e conclua o pagamento.</li></ol>
               <label htmlFor="pix-copy-code">Pix copia e cola</label>
               <div className="ticket-pix-copy-row"><textarea id="pix-copy-code" aria-label="Código Pix copia e cola" readOnly value={payment.pixCode} onFocus={event => event.currentTarget.select()} /><button className="dialog-action ticket-pix-copy" onClick={copyPixCode}>{copied ? <><Check size={17} /> Código copiado</> : <><Copy size={17} /> Copiar código</>}</button></div>
-              <p className="ticket-pix-expiry">Válido até {new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(payment.expiresAt))}.</p>
+              <p className="ticket-pix-expiry">{payment.expiresAt ? `Válido até ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(payment.expiresAt))}.` : "O prazo do QR Code é definido pela MisticPay. Se expirar, inicie uma nova seleção."}</p>
             </div>
           </div>
           <div className="ticket-payment-items">{allTickets.filter(ticket => (quantities[ticket.id] ?? 0) > 0).map(ticket => <p key={ticket.id}>{quantities[ticket.id]} × {ticket.name}{ticket.suffix}<strong>{money((ticket.price + ticket.fee) * (quantities[ticket.id] ?? 0))}</strong></p>)}</div>
           <button className="dialog-action" disabled={confirmation.isPending} onClick={() => confirmation.mutate({ data: { orderId: payment.orderId, accessToken: payment.accessToken } })}>{confirmation.isPending ? "Verificando…" : "Já paguei: verificar"}</button>
         </>}
+      </> : payerOpen ? <>
+        <div className="ticket-detail-heading"><button className="ticket-back" aria-label="Voltar à seleção" disabled={creation.isPending} onClick={() => { setPayerOpen(false); setMessage(""); }}><ArrowLeft size={20} /></button><h2 id="ticket-title">Dados do pagador</h2></div>
+        <p>A MisticPay precisa do nome e do CPF do pagador para emitir o Pix. Os dados são usados apenas para criar a cobrança.</p>
+        <div className="ticket-payer-form">
+          <div><label htmlFor="payer-name">Nome completo</label><input id="payer-name" type="text" autoComplete="name" value={payerName} onChange={event => setPayerName(event.target.value)} disabled={creation.isPending} placeholder="Nome como no documento" /></div>
+          <div><label htmlFor="payer-document">CPF</label><input id="payer-document" type="text" inputMode="numeric" autoComplete="off" value={payerDocument} onChange={event => setPayerDocument(formatCpf(event.target.value))} disabled={creation.isPending} placeholder="000.000.000-00" /></div>
+        </div>
+        <button className="dialog-action" disabled={creation.isPending || payerName.trim().length < 3 || payerDocument.replace(/\D/g, "").length !== 11} onClick={() => { setMessage(""); creation.mutate({ data: { quantities, orderId: crypto.randomUUID(), accessToken: crypto.randomUUID(), payerName: payerName.trim(), payerDocument } }); }}>{creation.isPending ? "Gerando Pix…" : "Gerar Pix"}</button>
       </> : selected ? <>
         <div className="ticket-detail-heading"><button className="ticket-back" aria-label="Voltar às opções" disabled={creation.isPending} onClick={() => { setSelected(null); setMessage(""); }}><ArrowLeft size={20} /></button><img src={selected.image} alt="" width="80" height="40" /><h2 id="ticket-title">{selected.name}</h2></div>
         {tickets ? <div className="ticket-types">
@@ -105,7 +124,7 @@ export function TicketPicker() {
     <div className="ticket-summary">
       {summaryOpen && <div className="ticket-summary-items">{total === 0 ? "Nenhum ingresso selecionado" : <>{allTickets.filter(ticket => (quantities[ticket.id] ?? 0) > 0).map(ticket => <p key={ticket.id}>{quantities[ticket.id]} × {ticket.name}{ticket.id.startsWith("loja-") ? ticket.suffix : ""}<strong>{money((ticket.price + ticket.fee) * (quantities[ticket.id] ?? 0))}</strong></p>)}<span>Taxas incluídas no total.</span></>}</div>}
       <button className="ticket-total" aria-label="Resumo da seleção" aria-expanded={summaryOpen} onClick={() => setSummaryOpen(!summaryOpen)}><ChevronUp size={16} aria-hidden="true" /><span className="ticket-total-values"><span>Total</span><strong>{money(total)}</strong></span></button>
-      {!payment && <button className="ticket-continue" disabled={total === 0 || creation.isPending} onClick={() => { setMessage(""); creation.mutate({ data: { quantities, orderId: crypto.randomUUID(), accessToken: crypto.randomUUID() } }); }}>{creation.isPending ? "Preparando…" : total > 0 ? "Continuar" : "Selecione um ingresso"}</button>}
+      {!payment && !payerOpen && <button className="ticket-continue" disabled={total === 0} onClick={() => { setMessage(""); setPayerOpen(true); }}>{total > 0 ? "Continuar" : "Selecione um ingresso"}</button>}
     </div>
   </div>;
 }

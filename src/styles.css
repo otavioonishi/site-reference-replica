@@ -300,6 +300,10 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ring); outline-
 .ticket-pix-instructions { min-width: 0; }
 .ticket-pix-instructions ol { margin: 0 0 12px; padding-left: 20px; color: var(--muted-foreground); font-size: 13px; line-height: 1.6; }
 .ticket-pix-instructions label { display: block; margin-bottom: 5px; color: var(--foreground); font-size: 12px; font-weight: 700; }
+.ticket-payer-form { display: grid; gap: 14px; margin-top: 18px; }
+.ticket-payer-form label { display: block; margin-bottom: 5px; color: var(--foreground); font-size: 12px; font-weight: 700; }
+.ticket-payer-form input { width: 100%; height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--foreground); font: 14px/20px inherit; }
+.ticket-payer-form input:disabled { opacity: .6; }
 .ticket-pix-copy-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .ticket-pix-copy-row textarea { min-width: 0; height: 44px; resize: none; overflow: hidden; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted); color: var(--muted-foreground); font: 11px/18px monospace; white-space: nowrap; }
 .ticket-pix-copy { min-height: 44px; margin: 0; padding: 10px 14px; white-space: nowrap; }

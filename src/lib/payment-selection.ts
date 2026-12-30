@@ -17,6 +17,29 @@ export const paymentSelectionSchema = paymentAccessSchema.extend({
 export type PaymentSelection = z.infer<typeof paymentSelectionSchema>;
 export type PaymentAccess = z.infer<typeof paymentAccessSchema>;
 
+function isValidCpf(value: string) {
+  if (!/^\d{11}$/.test(value) || /^(\d)\1{10}$/.test(value)) return false;
+  for (const digits of [9, 10]) {
+    let sum = 0;
+    for (let index = 0; index < digits; index++) sum += Number(value[index]) * (digits + 1 - index);
+    const remainder = (sum * 10) % 11;
+    if ((remainder === 10 ? 0 : remainder) !== Number(value[digits])) return false;
+  }
+  return true;
+}
+
+export const payerSchema = z.object({
+  payerName: z.string().trim().min(3, "Informe o nome completo do pagador").max(120),
+  payerDocument: z.string().transform(value => value.replace(/\D/g, "")).refine(isValidCpf, "Informe um CPF válido"),
+});
+
+export const misticPaymentSelectionSchema = paymentSelectionSchema.extend(payerSchema.shape);
+export type MisticPaymentSelection = z.infer<typeof misticPaymentSelectionSchema>;
+
+export function verifiedMisticPayment(payment: { state: string; amountCents: number }, total: number) {
+  return payment.state === "COMPLETO" && payment.amountCents === total;
+}
+
 export function paymentItems(quantities: Record<string, number>) {
   return allTickets.filter(ticket => (quantities[ticket.id] ?? 0) > 0).map(ticket => ({
     ticket,
