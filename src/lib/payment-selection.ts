@@ -36,6 +36,10 @@ export const payerSchema = z.object({
 export const misticPaymentSelectionSchema = paymentSelectionSchema.extend(payerSchema.shape);
 export type MisticPaymentSelection = z.infer<typeof misticPaymentSelectionSchema>;
 
+export function misticAmountCents(reais: number) {
+  return Math.round(reais * 100);
+}
+
 export function verifiedMisticPayment(payment: { state: string; amountCents: number }, total: number) {
   return payment.state === "COMPLETO" && payment.amountCents === total;
 }

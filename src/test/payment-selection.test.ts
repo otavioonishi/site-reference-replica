@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paymentSelectionSchema, misticPaymentSelectionSchema, paymentItems, paymentInstallments, verifiedPayment, verifiedTransparentPayment, verifiedMisticPayment, safePaymentUrl } from "@/lib/payment-selection";
+import { paymentSelectionSchema, misticPaymentSelectionSchema, paymentItems, paymentInstallments, verifiedPayment, verifiedTransparentPayment, misticAmountCents, verifiedMisticPayment, safePaymentUrl } from "@/lib/payment-selection";
 
 const access = { orderId: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", accessToken: "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb" };
 describe("Pagamento de ingressos", () => {
@@ -28,6 +28,11 @@ describe("MisticPay", () => {
   it("rejeita CPF inválido ou pagador ausente", () => {
     expect(misticPaymentSelectionSchema.safeParse({ ...selection, payerDocument: "529.982.247-26" }).success).toBe(false);
     expect(misticPaymentSelectionSchema.safeParse({ ...access, quantities: selection.quantities }).success).toBe(false);
+  });
+  it("converte o valor em reais retornado pela API para centavos", () => {
+    expect(misticAmountCents(1.55)).toBe(155);
+    expect(misticAmountCents(38.5)).toBe(3850);
+    expect(misticAmountCents(77)).toBe(7700);
   });
   it("só confirma transação COMPLETO com o valor exato em centavos", () => {
     expect(verifiedMisticPayment({ state: "PENDENTE", amountCents: 7700 }, 7700)).toBe(false);

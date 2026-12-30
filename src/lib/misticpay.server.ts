@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { verifiedMisticPayment, type MisticPaymentSelection, type PaymentAccess } from "./payment-selection";
+import { misticAmountCents, verifiedMisticPayment, type MisticPaymentSelection, type PaymentAccess } from "./payment-selection";
 import { ticketTotal } from "./ticket-selection";
 
 const API_BASE = "https://api.misticpay.com/api";
@@ -7,7 +7,7 @@ const API_BASE = "https://api.misticpay.com/api";
 const createSchema = z.object({
   data: z.object({
     transactionId: z.union([z.string().min(1), z.number().int().positive()]),
-    transactionAmount: z.number().int().positive(),
+    transactionAmount: z.number().positive(),
     transactionState: z.string().min(1),
     qrCodeBase64: z.string().max(200000).regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/),
     copyPaste: z.string().min(20).max(4096),
@@ -69,7 +69,8 @@ async function getTransaction(providerId: string) {
 }
 
 function paymentResult(payment: MisticTransaction, total: number, orderId: string) {
-  if (payment.transactionAmount !== total) throw new Error("O valor retornado pela MisticPay não corresponde ao pedido.");
+  // A API devolve transactionAmount em reais (ex.: 38.5 = R$ 38,50), não em centavos.
+  if (misticAmountCents(payment.transactionAmount) !== total) throw new Error("O valor retornado pela MisticPay não corresponde ao pedido.");
   return {
     qrCode: payment.qrCodeBase64,
     pixCode: payment.copyPaste,
@@ -125,7 +126,7 @@ export async function checkPayment(data: PaymentAccess) {
   if (order.error || !order.data?.provider_id || order.data.dev_mode !== false) throw new Error("Pedido não encontrado ou acesso inválido.");
   const transaction = await getTransaction(order.data.provider_id);
   if (String(transaction.transactionId) !== order.data.provider_id) throw new Error("A transação retornada não corresponde ao pedido.");
-  const amountCents = Math.round(transaction.value * 100);
+  const amountCents = misticAmountCents(transaction.value);
   if (amountCents !== order.data.total_cents) throw new Error("O pagamento não corresponde ao valor do pedido.");
   const paid = verifiedMisticPayment({ state: transaction.transactionState, amountCents }, order.data.total_cents);
   const status = paid ? "PAID" : transaction.transactionState === "COMPLETO" ? "REVIEW" : orderStatus(transaction.transactionState);
