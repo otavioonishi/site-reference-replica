@@ -17,4 +17,5 @@
 - [ ] Completar as outras seções da entrada — aguardando as imagens e informações da usuária.
 
 - [x] Trocar AbacatePay por MisticPay no código — integração server-only implementada (nome/CPF do pagador, QR Code, copia e cola, conferência de valor) e credenciais `pk_/sk_` validadas na API da MisticPay.
-- [ ] Ativar Pix real no site publicado — cadastrar `MISTICPAY_PUBLIC_KEY` e `MISTICPAY_SECRET_KEY` em More → Settings → Secrets no Lovable e publicar (o Lovable já injeta `SUPABASE_SERVICE_ROLE_KEY` no servidor); depois testar criação e confirmação de um Pix real.
+- [ ] Ativar Pix real no site publicado — configurar Supabase próprio e Secrets da MisticPay conforme `DEPLOY.md`, publicar e testar criação e confirmação de um Pix real.
+- [x] Entregar ingressos após confirmação do Pix — QR Code único por unidade comprada, derivado da capability do pedido, com visualização no site e impressão/PDF; sem alterar o schema do banco.
