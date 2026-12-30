@@ -311,6 +311,20 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ring); outline-
 .ticket-paid { display: flex; align-items: center; gap: 12px; margin: 20px 0; padding: 18px; border: 1px solid var(--primary); border-radius: 10px; background: var(--accent); color: var(--accent-foreground); }
 .ticket-paid > svg { flex-shrink: 0; }
 .ticket-paid p { margin: 0; color: inherit; }
+.ticket-delivery-action { margin-top: 12px; height: 38px; padding: 0 16px; font-size: 13px; }
+.ticket-passes { display: grid; gap: 12px; margin: 18px 0; }
+.ticket-pass { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); }
+.ticket-pass img { flex-shrink: 0; width: 120px; height: 120px; }
+.ticket-pass div { display: grid; gap: 4px; min-width: 0; }
+.ticket-pass strong { color: var(--foreground); font-size: 14px; }
+.ticket-pass span { color: var(--muted-foreground); font-size: 12px; }
+.ticket-pass code { color: var(--foreground); font-size: 14px; font-weight: 700; letter-spacing: .08em; overflow-wrap: anywhere; }
+@media print {
+  body * { visibility: hidden; }
+  .ticket-passes, .ticket-passes * { visibility: visible; }
+  .ticket-passes { position: absolute; inset: 0; margin: 0; padding: 12px; background: #fff; }
+  .ticket-pass { break-inside: avoid; border-color: #999; }
+}
 .ticket-payment-items { border-block: 1px solid var(--border); padding-block: 10px; }
 .ticket-payment-items p { display: grid; gap: 4px; font-size: 14px; }
 .ticket-quantity button:disabled, .dialog-action:disabled { opacity: .5; cursor: wait; }

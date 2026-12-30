@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { createMisticPayment, checkMisticPayment } from "@/lib/misticpay.functions";
+import { getOrderTickets } from "@/lib/ticket-delivery.functions";
+import type { IssuedTicket } from "@/lib/ticket-delivery";
 import type { MisticPaymentSelection } from "@/lib/payment-selection";
 import { ArrowLeft, Check, ChevronRight, ChevronUp, Copy, Plus, Minus, QrCode } from "lucide-react";
 import { allTickets, money, ticketGroups, ticketTotal, type GroupId, type Ticket } from "@/lib/ticket-selection";
@@ -40,8 +42,11 @@ export function TicketPicker() {
   const [payment, setPayment] = useState<{ qrCode: string; pixCode: string; expiresAt: string | null; status: string; total: number; orderId: string; accessToken: string } | null>(null);
   const [paid, setPaid] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [ticketsOpen, setTicketsOpen] = useState(false);
+  const [issuedTickets, setIssuedTickets] = useState<(IssuedTicket & { qrCode: string })[]>([]);
   const createPayment = useServerFn(createMisticPayment);
   const checkPayment = useServerFn(checkMisticPayment);
+  const loadTickets = useServerFn(getOrderTickets);
   const creation = useMutation({ mutationFn: (variables: { data: MisticPaymentSelection }) => createPayment(variables), onSuccess: (result, variables) => {
     if (result.ok) {
       setPayment({ ...result.payment, accessToken: variables.data.accessToken });
@@ -53,8 +58,15 @@ export function TicketPicker() {
   const confirmation = useMutation({ mutationFn: checkPayment, onSuccess: result => {
     if (!result.ok) { setMessage(result.error); return; }
     setPaid(result.payment.paid);
-    setMessage(result.payment.paid ? "Pagamento confirmado pela MisticPay. O valor do pedido foi conferido." : result.payment.status === "REVIEW" ? "Pagamento em conferência. Não faça outro pagamento." : "A MisticPay ainda não confirmou o pagamento. Conclua o Pix e verifique novamente.");
+    setMessage(result.payment.paid ? "Pagamento confirmado pela MisticPay. Seus ingressos estão prontos." : result.payment.status === "REVIEW" ? "Pagamento em conferência. Não faça outro pagamento." : "A MisticPay ainda não confirmou o pagamento. Conclua o Pix e verifique novamente.");
   }, onError: () => setMessage("Não foi possível verificar agora. Tente novamente.") });
+  const delivery = useMutation({ mutationFn: loadTickets, onSuccess: result => {
+    if (result.ok) {
+      setIssuedTickets(result.tickets);
+      setTicketsOpen(true);
+      setMessage("");
+    } else setMessage(result.error);
+  }, onError: () => setMessage("Não foi possível carregar os ingressos. Tente novamente.") });
   const total = ticketTotal(quantities);
   const tickets: readonly Ticket[] | undefined = selected?.group ? ticketGroups[selected.group] : undefined;
   function changeQuantity(id: string, amount: number) {
@@ -77,7 +89,17 @@ export function TicketPicker() {
       {payment ? <>
         <div className="ticket-payment-heading"><div><span className="ticket-test-badge">PIX · MISTICPAY</span><h2 id="ticket-title">{paid ? "Pagamento confirmado" : "Pague com Pix"}</h2></div><QrCode size={28} aria-hidden="true" /></div>
         <p>As taxas já estão incluídas. Confira o valor antes de concluir o pagamento.</p>
-        {paid ? <div className="ticket-paid" role="status"><Check size={28} /><div><strong>Pagamento aprovado</strong><p>A MisticPay confirmou o valor total deste pedido.</p></div></div> : <>
+        {paid ? ticketsOpen ? <>
+          <div className="ticket-detail-heading"><button className="ticket-back" aria-label="Voltar ao resumo do pagamento" onClick={() => setTicketsOpen(false)}><ArrowLeft size={20} /></button><h2 id="ticket-title">Seus ingressos</h2></div>
+          <p>Apresente o QR Code de cada ingresso na entrada. Você também pode baixar ou imprimir esta página em PDF.</p>
+          <div className="ticket-passes">
+            {issuedTickets.map(ticket => <article className="ticket-pass" key={ticket.code}>
+              <img src={ticket.qrCode} alt={`QR Code do ingresso ${ticket.code}`} width="160" height="160" />
+              <div><strong>{ticket.name}{ticket.suffix}</strong><span>Ingresso {ticket.index}</span><code>{ticket.code}</code></div>
+            </article>)}
+          </div>
+          <button className="dialog-action" onClick={() => window.print()}>Baixar / Imprimir ingressos</button>
+        </> : <div className="ticket-paid" role="status"><Check size={28} /><div><strong>Pagamento aprovado</strong><p>A MisticPay confirmou o valor total deste pedido.</p><button className="dialog-action ticket-delivery-action" disabled={delivery.isPending} onClick={() => delivery.mutate({ data: { orderId: payment.orderId, accessToken: payment.accessToken } })}>{delivery.isPending ? "Preparando ingressos…" : "Ver meus ingressos"}</button></div></div> : <>
           <div className="ticket-pix-layout">
             <div className="ticket-pix-qr"><img src={payment.qrCode} alt="QR Code Pix" width="180" height="180" /><span>Abra o aplicativo do banco e escaneie o QR Code.</span></div>
             <div className="ticket-pix-instructions">

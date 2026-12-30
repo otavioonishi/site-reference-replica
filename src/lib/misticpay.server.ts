@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { misticAmountCents, verifiedMisticPayment, type MisticPaymentSelection, type PaymentAccess } from "./payment-selection";
+import { accessHash } from "./order-access.server";
 import { ticketTotal } from "./ticket-selection";
 
 const API_BASE = "https://api.misticpay.com/api";
@@ -51,11 +52,6 @@ async function provider(path: string, body: object) {
     throw new Error(`Não foi possível concluir a solicitação à MisticPay (${response.status}). Confira a conexão e tente novamente.`);
   }
   return payload;
-}
-
-async function accessHash(value: string) {
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function orderStatus(state: string) {
