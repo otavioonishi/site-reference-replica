@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,10 +28,12 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Project rules
+
 - Keep the promotional entry in src/routes/index.tsx and the Yolo event page in src/routes/ingressos.tsx, with styling tokens in src/styles.css, so entry links lead to the existing ticket flow.
 - Store uploaded event artwork and cropped artist portraits as Lovable Assets pointers, not repository binaries.
 - Keep ticket selection in src/components/ticket-picker.tsx and cent-based total calculations in src/lib/ticket-selection.ts; include each confirmed fee in the total and do not enable real checkout without its destination.
-- Keep AbacatePay calls server-only through its connector gateway; validate catalog quantities and totals, store guest orders in Lovable Cloud with no public table access, and require a per-order capability before checking payment. Only test-mode, amount-matched payments may be confirmed until live activation is explicitly requested.
+- Keep MisticPay calls server-only with `pk_`/`sk_` credentials from server Secrets; validate catalog quantities, abadá sizes and totals, store guest orders in Lovable Cloud with no public table access, and require a per-order capability before checking payment. Only test-mode, amount-matched payments may be confirmed until live activation is explicitly requested.

@@ -2,29 +2,19 @@ import { describe, expect, it } from "vitest";
 import {
   paymentSelectionSchema,
   misticPaymentSelectionSchema,
-  paymentItems,
-  paymentInstallments,
-  verifiedPayment,
-  verifiedTransparentPayment,
   misticAmountCents,
   matchesMisticTransaction,
   verifiedMisticPayment,
   misticOrderStatus,
   misticPaymentStatus,
-  safePaymentUrl,
 } from "@/lib/payment-selection";
 
 const access = {
   orderId: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",
   accessToken: "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb",
 };
-describe("Pagamento de ingressos", () => {
-  it("envia o preço de sábado com a taxa confirmada", () => {
-    expect(paymentItems({ "sabado-vip": 2 })[0]?.unitPrice).toBe(7700);
-  });
-  it("envia o preço do combo com a taxa confirmada", () => {
-    expect(paymentItems({ "loja-combo": 1 })[0]?.unitPrice).toBe(3850);
-  });
+
+describe("Validação da seleção de ingressos", () => {
   it("exige tamanho para cada abadá comprado", () => {
     expect(
       paymentSelectionSchema.safeParse({ ...access, quantities: { "passaporte-vip": 1 } }).success,
@@ -97,54 +87,6 @@ describe("Pagamento de ingressos", () => {
           .success,
       ).toBe(false);
   });
-  it("mantém o limite de cinco parcelas do Abadá", () => {
-    expect(paymentInstallments({ "loja-abada": 3 })).toBe(5);
-  });
-  it("mantém o limite de onze parcelas do combo", () => {
-    expect(paymentInstallments({ "loja-combo": 3 })).toBe(11);
-  });
-  it("não confirma apenas pelo retorno de uma página de sucesso", () => {
-    expect(
-      verifiedPayment({ status: "PENDING", amount: 7700, paidAmount: null, devMode: true }, 7700),
-    ).toBe(false);
-  });
-  it("não confirma valores ou ambientes diferentes", () => {
-    expect(
-      verifiedPayment({ status: "PAID", amount: 7700, paidAmount: 7000, devMode: true }, 7700),
-    ).toBe(false);
-    expect(
-      verifiedPayment({ status: "PAID", amount: 7700, paidAmount: 7700, devMode: false }, 7700),
-    ).toBe(false);
-  });
-  it("confirma pagamento de teste com preço e taxa completos", () => {
-    expect(
-      verifiedPayment({ status: "PAID", amount: 7700, paidAmount: 7700, devMode: true }, 7700),
-    ).toBe(true);
-  });
-  it("não confirma o Pix interno enquanto estiver pendente", () => {
-    expect(
-      verifiedTransparentPayment({ status: "PENDING", amount: 7700, devMode: true }, 7700),
-    ).toBe(false);
-  });
-  it("não confirma o Pix interno com valor diferente ou fora do modo teste", () => {
-    expect(verifiedTransparentPayment({ status: "PAID", amount: 7000, devMode: true }, 7700)).toBe(
-      false,
-    );
-    expect(verifiedTransparentPayment({ status: "PAID", amount: 7700, devMode: false }, 7700)).toBe(
-      false,
-    );
-  });
-  it("confirma o Pix interno de teste com o valor completo", () => {
-    expect(verifiedTransparentPayment({ status: "PAID", amount: 7700, devMode: true }, 7700)).toBe(
-      true,
-    );
-  });
-  it("só permite a página oficial de pagamento", () => {
-    expect(safePaymentUrl("https://app.abacatepay.com/pay/bill_test")).toBe(
-      "https://app.abacatepay.com/pay/bill_test",
-    );
-    expect(() => safePaymentUrl("https://example.com/pay/test")).toThrow();
-  });
 });
 
 describe("MisticPay", () => {
@@ -167,6 +109,19 @@ describe("MisticPay", () => {
       misticPaymentSelectionSchema.safeParse({ ...access, quantities: selection.quantities })
         .success,
     ).toBe(false);
+  });
+  it("exige tamanho dos abadás também no pedido de pagamento", () => {
+    const abada = {
+      ...selection,
+      quantities: { "loja-abada": 1 },
+    };
+    expect(misticPaymentSelectionSchema.safeParse(abada).success).toBe(false);
+    expect(
+      misticPaymentSelectionSchema.safeParse({
+        ...abada,
+        abadaSizes: { "loja-abada": ["G"] },
+      }).success,
+    ).toBe(true);
   });
   it("converte o valor em reais retornado pela MisticPay para centavos", () => {
     expect(misticAmountCents(1.55)).toBe(155);
