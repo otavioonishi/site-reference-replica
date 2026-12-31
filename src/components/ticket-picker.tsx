@@ -40,6 +40,8 @@ import segunda from "@/assets/ingresso-segunda.asset.json";
 import terca from "@/assets/ingresso-terca.asset.json";
 import loja from "@/assets/ingresso-loja.asset.json";
 
+class PaymentTimeoutError extends Error {}
+
 const options: { name: string; price: string; image: string; group?: GroupId }[] = [
   { name: "Passaporte", price: "R$ 250,00", image: passaporte.url, group: "passaporte" },
   { name: "06 de fevereiro - Sábado", price: "R$ 70,00", image: sabado.url, group: "sabado" },
@@ -98,8 +100,18 @@ export function TicketPicker() {
   }
   const creation = useMutation({
     mutationFn: async (variables: { data: MisticPaymentSelection }) => {
-      const signal = AbortSignal.timeout(30_000);
-      return createPayment({ ...variables, signal });
+      const signal = AbortSignal.timeout(20_000);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          createPayment({ ...variables, signal }),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new PaymentTimeoutError()), 18_000);
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     },
     onSuccess: (result, variables) => {
       if (result.ok) {
@@ -117,8 +129,9 @@ export function TicketPicker() {
     },
     onError: (error) =>
       setMessage(
-        error instanceof Error && error.name === "TimeoutError"
-          ? "O pagamento demorou para responder. Confira sua conexão e tente novamente."
+        error instanceof PaymentTimeoutError ||
+          (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError"))
+          ? "O Pix demorou para ser gerado. Tente novamente; se alguma cobrança já apareceu no seu banco, aguarde antes de repetir."
           : "Não foi possível preparar o pagamento. Tente novamente.",
       ),
   });
@@ -258,7 +271,7 @@ export function TicketPicker() {
       : [],
   );
   const sizesComplete = abadaUnits.every(({ ticket, index }) =>
-    Boolean(abadaSizes[ticket.id]?.[index]),
+    Boolean(abadaSizes[ticket.id]?.[index - 1]),
   );
   const payerDocumentDigits = payerDocument.replace(/\D/g, "");
   const payerDocumentValid = isValidCpf(payerDocumentDigits);

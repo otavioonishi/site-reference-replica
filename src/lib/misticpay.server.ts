@@ -15,7 +15,24 @@ import { publicError } from "./public-error";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const API_BASE = "https://api.misticpay.com/api";
-const PROVIDER_TIMEOUT_MS = 20_000;
+const PROVIDER_TIMEOUT_MS = 15_000;
+const DATABASE_TIMEOUT_MS = 8_000;
+
+/** Garante que nenhuma consulta ao banco prenda a geração do Pix indefinidamente. */
+function dbTimeout<T>(query: PromiseLike<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    Promise.resolve(query),
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(publicError("O banco de pedidos demorou para responder. Tente novamente.")),
+        DATABASE_TIMEOUT_MS,
+      );
+    }),
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
 
 const createSchema = z.object({
   data: z.object({
@@ -158,21 +175,25 @@ export async function createPayment(data: MisticPaymentSelection) {
   const total = ticketTotal(data.quantities);
   const items = buildOrderItems(data.quantities, data.abadaSizes);
   const insertStartedAt = Date.now();
-  const inserted = await supabaseAdmin.from("ticket_orders").insert({
-    id: data.orderId,
-    access_hash: hash,
-    quantities: packOrderSelection(data.quantities, items),
-    total_cents: total,
-    dev_mode: false,
-    status: "CREATING",
-  });
+  const inserted = await dbTimeout(
+    supabaseAdmin.from("ticket_orders").insert({
+      id: data.orderId,
+      access_hash: hash,
+      quantities: packOrderSelection(data.quantities, items),
+      total_cents: total,
+      dev_mode: false,
+      status: "CREATING",
+    }),
+  );
   const insertMs = Date.now() - insertStartedAt;
   if (inserted.error) {
-    const existing = await supabaseAdmin
-      .from("ticket_orders")
-      .select("access_hash, provider_id, total_cents, status")
-      .eq("id", data.orderId)
-      .maybeSingle();
+    const existing = await dbTimeout(
+      supabaseAdmin
+        .from("ticket_orders")
+        .select("access_hash, provider_id, total_cents, status")
+        .eq("id", data.orderId)
+        .maybeSingle(),
+    );
     if (!existing.data || existing.data.access_hash !== hash || existing.data.total_cents !== total)
       throw publicError("Não foi possível preparar o pedido.");
     if (existing.data.provider_id)
@@ -195,15 +216,17 @@ export async function createPayment(data: MisticPaymentSelection) {
     const providerMs = Date.now() - providerStartedAt;
     const result = paymentResult(payment.data, total, data.orderId);
     const updateStartedAt = Date.now();
-    const updated = await supabaseAdmin
-      .from("ticket_orders")
-      .update({
-        provider_id: String(payment.data.transactionId),
-        status: result.status,
-        dev_mode: false,
-      })
-      .eq("id", data.orderId)
-      .eq("access_hash", hash);
+    const updated = await dbTimeout(
+      supabaseAdmin
+        .from("ticket_orders")
+        .update({
+          provider_id: String(payment.data.transactionId),
+          status: result.status,
+          dev_mode: false,
+        })
+        .eq("id", data.orderId)
+        .eq("access_hash", hash),
+    );
     const updateMs = Date.now() - updateStartedAt;
     if (updated.error)
       throw publicError(
@@ -217,12 +240,14 @@ export async function createPayment(data: MisticPaymentSelection) {
     });
     return { ...result, items };
   } catch (error) {
-    await supabaseAdmin
-      .from("ticket_orders")
-      .update({ status: "FAILED" })
-      .eq("id", data.orderId)
-      .eq("access_hash", hash)
-      .is("provider_id", null);
+    await dbTimeout(
+      supabaseAdmin
+        .from("ticket_orders")
+        .update({ status: "FAILED" })
+        .eq("id", data.orderId)
+        .eq("access_hash", hash)
+        .is("provider_id", null),
+    ).catch(() => undefined);
     throw error;
   }
 }
@@ -230,12 +255,14 @@ export async function createPayment(data: MisticPaymentSelection) {
 export async function checkPayment(data: PaymentAccess) {
   authorization();
   const hash = await accessHash(data.accessToken);
-  const order = await supabaseAdmin
-    .from("ticket_orders")
-    .select("provider_id, total_cents, dev_mode, status")
-    .eq("id", data.orderId)
-    .eq("access_hash", hash)
-    .maybeSingle();
+  const order = await dbTimeout(
+    supabaseAdmin
+      .from("ticket_orders")
+      .select("provider_id, total_cents, dev_mode, status")
+      .eq("id", data.orderId)
+      .eq("access_hash", hash)
+      .maybeSingle(),
+  );
   if (order.error || !order.data?.provider_id || order.data.dev_mode !== false)
     throw publicError("Pedido não encontrado ou acesso inválido.");
   const previousStatus = order.data.status;
