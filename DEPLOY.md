@@ -42,6 +42,8 @@ Em **Project Settings → API Keys**, obtenha `Project URL`, `Publishable key` (
 
 As variáveis `VITE_*` são embutidas no bundle no `npm run build`; as demais devem existir no processo do servidor em produção. Nunca coloque segredos em arquivos versionados.
 
+> **No Lovable:** o `.env` local não é sincronizado pelo GitHub. Cadastre `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MISTICPAY_PUBLIC_KEY` e `MISTICPAY_SECRET_KEY` nos **Secrets** do projeto Lovable e publique novamente; sem eles, clicar em "Gerar Pix" retorna "Configuração de pagamento incompleta neste ambiente".
+
 ### Conferir a configuração do pagamento
 
 Antes de publicar (ou no servidor já publicado), rode:

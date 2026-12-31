@@ -58,14 +58,29 @@ const checkSchema = z.object({
 
 type MisticTransaction = z.infer<typeof createSchema>["data"];
 
-function authorization() {
-  const publicKey = process.env["MISTICPAY_PUBLIC_KEY"]?.trim();
-  const secretKey = process.env["MISTICPAY_SECRET_KEY"]?.trim();
-  if (!publicKey || !secretKey) {
-    throw new Error(
-      "A conexão com a MisticPay não está configurada. Cadastre as credenciais da conta no servidor.",
+/** Valida apenas a presença das variáveis; nunca expõe valores de segredos. */
+export function requirePaymentConfig() {
+  const missing = [
+    [
+      "MISTICPAY_PUBLIC_KEY",
+      "MISTICPAY_SECRET_KEY",
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY",
+    ] as const,
+  ]
+    .flat()
+    .filter((name) => !process.env[name]?.trim());
+  if (missing.length > 0) {
+    throw publicError(
+      `Configuração de pagamento incompleta neste ambiente. Cadastre nos Secrets do servidor: ${missing.join(", ")}.`,
     );
   }
+}
+
+function authorization() {
+  requirePaymentConfig();
+  const publicKey = process.env["MISTICPAY_PUBLIC_KEY"]!.trim();
+  const secretKey = process.env["MISTICPAY_SECRET_KEY"]!.trim();
   return `Basic ${btoa(`${publicKey}:${secretKey}`)}`;
 }
 
@@ -94,19 +109,19 @@ async function provider(path: string, body: object) {
     // Never log raw provider responses: they may contain private customer data or echoed credentials.
     console.error("MisticPay request failed", { status: response.status, endpoint: path });
     if (response.status === 401)
-      throw new Error(
-        "As credenciais da MisticPay foram recusadas. Gere uma nova chave de acesso (pk_/sk_) no painel com os escopos de criação e consulta de transações.",
+      throw publicError(
+        "As credenciais da MisticPay foram recusadas. Confira as chaves pk_/sk_ cadastradas nos Secrets do servidor.",
       );
     if (response.status === 403)
-      throw new Error(
+      throw publicError(
         "A chave da MisticPay não tem permissão para criar ou consultar cobranças Pix.",
       );
     if (response.status === 400)
       throw publicError(
         "A MisticPay recusou os dados do pedido. Confira o nome e o CPF do pagador e tente novamente.",
       );
-    throw new Error(
-      `Não foi possível concluir a solicitação à MisticPay (${response.status}). Confira a conexão e tente novamente.`,
+    throw publicError(
+      `Não foi possível concluir a solicitação à MisticPay (HTTP ${response.status}). Tente novamente.`,
     );
   }
   return payload;
