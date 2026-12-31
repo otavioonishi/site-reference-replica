@@ -19,3 +19,7 @@
 - [x] Trocar AbacatePay por MisticPay no código — integração server-only implementada (nome/CPF do pagador, QR Code, copia e cola, conferência de valor) e credenciais `pk_/sk_` validadas na API da MisticPay.
 - [ ] Ativar Pix real no site publicado — configurar Supabase próprio e Secrets da MisticPay conforme `DEPLOY.md`, publicar e testar criação e confirmação de um Pix real.
 - [x] Entregar ingressos após confirmação do Pix — QR Code único por unidade comprada, derivado da capability do pedido, com visualização no site e impressão/PDF; sem alterar o schema do banco.
+- [x] Ingressos fiéis ao pedido e tamanhos de abadá — tamanho de cada abadá escolhido antes do Pix, retrato dos itens gravado no pedido, voucher de retirada por abadá com QR, comprovante dos itens sem QR (copo), retomada do Pix/ingressos ao recarregar e conferência automática do pagamento.
+- [x] Baixar ingressos em PDF gerado pelo próprio site, com QR de cada ingresso/voucher e comprovante dos itens sem QR, além da opção de imprimir.
+- [x] Preparar o pagamento real — limite de tentativas nas funções abertas, Pix expirado/cancelado tratado como falha com novo Pix preservando a seleção e diagnóstico de configuração em `npm run check:payment`.
+- [x] Revisão de segurança do pagamento — limite de tentativas resistente a `X-Forwarded-For` forjado, status `PAID` sem regressão, erros internos não expostos ao cliente e cabeçalhos de segurança nas respostas.

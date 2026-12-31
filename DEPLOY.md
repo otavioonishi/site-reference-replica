@@ -29,24 +29,42 @@ Em **Project Settings → API Keys**, obtenha `Project URL`, `Publishable key` (
 
 ## 2. Variáveis de ambiente
 
-| Variável | Onde é usada |
-| --- | --- |
-| `VITE_SUPABASE_URL` | browser (build) |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | browser (build) |
-| `SUPABASE_URL` | servidor |
-| `SUPABASE_PUBLISHABLE_KEY` | servidor |
-| `SUPABASE_SERVICE_ROLE_KEY` | servidor — use a `sb_secret_...` |
-| `MISTICPAY_PUBLIC_KEY` | servidor — `pk_...` |
-| `MISTICPAY_SECRET_KEY` | servidor — `sk_...` |
-| `PORT` | porta HTTP do servidor (padrão `3000`) |
+| Variável                        | Onde é usada                           |
+| ------------------------------- | -------------------------------------- |
+| `VITE_SUPABASE_URL`             | browser (build)                        |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | browser (build)                        |
+| `SUPABASE_URL`                  | servidor                               |
+| `SUPABASE_PUBLISHABLE_KEY`      | servidor                               |
+| `SUPABASE_SERVICE_ROLE_KEY`     | servidor — use a `sb_secret_...`       |
+| `MISTICPAY_PUBLIC_KEY`          | servidor — `pk_...`                    |
+| `MISTICPAY_SECRET_KEY`          | servidor — `sk_...`                    |
+| `PORT`                          | porta HTTP do servidor (padrão `3000`) |
 
 As variáveis `VITE_*` são embutidas no bundle no `npm run build`; as demais devem existir no processo do servidor em produção. Nunca coloque segredos em arquivos versionados.
 
+### Conferir a configuração do pagamento
+
+Antes de publicar (ou no servidor já publicado), rode:
+
+```bash
+npm run check:payment
+```
+
+O diagnóstico não imprime segredos nem cria cobrança: confere se as chaves da MisticPay e do Supabase estão presentes no formato certo, se a tabela `ticket_orders` responde pelo servidor e se a API da MisticPay aceita as credenciais numa consulta de transação inexistente. Corrija tudo que aparecer como `FALHA` antes do teste real. Em produção, rode com as variáveis de ambiente já carregadas (ou com um `.env` no diretório do comando).
+
+### Proteções já aplicadas
+
+- Limite de tentativas por IP nas funções de criar Pix, verificar pagamento e carregar ingressos (em memória, por instância do servidor). Atrás de proxy, o app usa o **último** IP do `X-Forwarded-For` (o que o proxy acrescentou) e ignora o IP da conexão quando ela vem direto da internet. O Caddy acrescenta o cabeçalho automaticamente; no Nginx, use `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (o exemplo abaixo já inclui). Sem esse cabeçalho, todos os visitantes atrás do proxy compartilham o mesmo limite.
+- Pedido já confirmado (`PAID`) nunca regride de status nem perde os ingressos por oscilação da MisticPay.
+- Erros internos (banco, provedor, configuração) não são devolvidos ao navegador; só mensagens de negócio aparecem para o cliente, e o restante fica no log do servidor.
+- Cabeçalhos de segurança em todas as respostas (`nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS em HTTPS, `frame-ancestors` restrito ao próprio domínio e ao Lovable, e `Cache-Control: no-store` em POST).
+
 ## 3. Imagens (Lovable Assets)
 
-Os 14 arquivos `src/assets/*.asset.json` são ponteiros para `/__l5e/assets-v1/*`, servidos publicamente pelo host de preview do Lovable. Sem alterar esses ponteiros nem guardar binários no repositório, configure o reverse proxy do seu servidor:
+Os 14 arquivos `src/assets/*.asset.json` são ponteiros para `/__l5e/assets-v1/*`, servidos publicamente pelo host de preview do Lovable. O próprio servidor Node (`src/server.ts`) encaminha esses caminhos para o host de preview, então as imagens funcionam em dev e em hospedagem própria mesmo sem proxy externo. Para melhor cache/desempenho, você pode configurar também o reverse proxy do seu servidor:
 
 **Caddy**
+
 ```caddyfile
 seu-dominio.com {
   handle_path /__l5e/assets-v1/* {
@@ -57,6 +75,7 @@ seu-dominio.com {
 ```
 
 **Nginx**
+
 ```nginx
 location /__l5e/assets-v1/ {
     proxy_pass https://id-preview--62979721-b6a9-4a98-bdc3-70fed4db141e.lovable.app;
@@ -65,6 +84,7 @@ location /__l5e/assets-v1/ {
 location / {
     proxy_pass http://localhost:3000;
     proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```

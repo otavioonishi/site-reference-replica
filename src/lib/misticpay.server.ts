@@ -1,16 +1,29 @@
 import { z } from "zod";
-import { misticAmountCents, verifiedMisticPayment, type MisticPaymentSelection, type PaymentAccess } from "./payment-selection";
+import {
+  matchesMisticTransaction,
+  misticAmountCents,
+  misticOrderStatus,
+  misticPaymentStatus,
+  nextOrderStatus,
+  type MisticPaymentSelection,
+  type PaymentAccess,
+} from "./payment-selection";
 import { accessHash } from "./order-access.server";
 import { ticketTotal } from "./ticket-selection";
+import { buildOrderItems, packOrderSelection } from "./ticket-delivery";
+import { publicError } from "./public-error";
 
 const API_BASE = "https://api.misticpay.com/api";
 
 const createSchema = z.object({
   data: z.object({
     transactionId: z.union([z.string().min(1), z.number().int().positive()]),
-    transactionAmount: z.number().positive(),
+    transactionAmount: z.coerce.number().positive(),
     transactionState: z.string().min(1),
-    qrCodeBase64: z.string().max(200000).regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/),
+    qrCodeBase64: z
+      .string()
+      .max(200000)
+      .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/),
     copyPaste: z.string().min(20).max(4096),
   }),
 });
@@ -18,7 +31,7 @@ const createSchema = z.object({
 const checkSchema = z.object({
   transaction: z.object({
     transactionId: z.union([z.string().min(1), z.number().int().positive()]),
-    value: z.number().positive(),
+    value: z.coerce.number().positive(),
     transactionState: z.string().min(1),
     endToEndId: z.string().nullish(),
   }),
@@ -30,7 +43,9 @@ function authorization() {
   const publicKey = process.env["MISTICPAY_PUBLIC_KEY"]?.trim();
   const secretKey = process.env["MISTICPAY_SECRET_KEY"]?.trim();
   if (!publicKey || !secretKey) {
-    throw new Error("A conexão com a MisticPay não está configurada. Cadastre as credenciais da conta no servidor.");
+    throw new Error(
+      "A conexão com a MisticPay não está configurada. Cadastre as credenciais da conta no servidor.",
+    );
   }
   return `Basic ${btoa(`${publicKey}:${secretKey}`)}`;
 }
@@ -42,36 +57,58 @@ async function provider(path: string, body: object) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(25000),
   });
-  const payload = await response.json().catch(() => null) as { message?: string; error?: unknown } | null;
+  const payload = (await response.json().catch(() => null)) as {
+    message?: string;
+    error?: unknown;
+  } | null;
   if (!response.ok || !payload) {
     // Never log raw provider responses: they may contain private customer data or echoed credentials.
     console.error("MisticPay request failed", { status: response.status, endpoint: path });
-    if (response.status === 401) throw new Error("As credenciais da MisticPay foram recusadas. Gere uma nova chave de acesso (pk_/sk_) no painel com os escopos de criação e consulta de transações.");
-    if (response.status === 403) throw new Error("A chave da MisticPay não tem permissão para criar ou consultar cobranças Pix.");
-    if (response.status === 400) throw new Error("A MisticPay recusou os dados do pedido. Confira o nome e o CPF do pagador e tente novamente.");
-    throw new Error(`Não foi possível concluir a solicitação à MisticPay (${response.status}). Confira a conexão e tente novamente.`);
+    if (response.status === 401)
+      throw new Error(
+        "As credenciais da MisticPay foram recusadas. Gere uma nova chave de acesso (pk_/sk_) no painel com os escopos de criação e consulta de transações.",
+      );
+    if (response.status === 403)
+      throw new Error(
+        "A chave da MisticPay não tem permissão para criar ou consultar cobranças Pix.",
+      );
+    if (response.status === 400)
+      throw publicError(
+        "A MisticPay recusou os dados do pedido. Confira o nome e o CPF do pagador e tente novamente.",
+      );
+    throw new Error(
+      `Não foi possível concluir a solicitação à MisticPay (${response.status}). Confira a conexão e tente novamente.`,
+    );
   }
   return payload;
 }
 
-function orderStatus(state: string) {
-  if (state === "COMPLETO") return "PAID";
-  if (state === "FALHA" || state === "CANCELADO") return "FAILED";
-  return "PENDING";
-}
-
-async function getTransaction(providerId: string) {
-  return checkSchema.parse(await provider("/transactions/check", { transactionId: providerId })).transaction;
+async function getTransaction(orderId: string, providerId?: string | null) {
+  try {
+    return checkSchema.parse(await provider("/transactions/check", { transactionId: orderId }))
+      .transaction;
+  } catch (error) {
+    // A consulta costuma aceitar o transactionId que enviamos na criação; se a API só
+    // reconhecer o id interno devolvido por ela, tenta esse identificador antes de falhar.
+    if (!providerId || providerId === orderId) throw error;
+    try {
+      return checkSchema.parse(await provider("/transactions/check", { transactionId: providerId }))
+        .transaction;
+    } catch {
+      throw error;
+    }
+  }
 }
 
 function paymentResult(payment: MisticTransaction, total: number, orderId: string) {
-  // A API devolve transactionAmount em reais (ex.: 38.5 = R$ 38,50), não em centavos.
-  if (misticAmountCents(payment.transactionAmount) !== total) throw new Error("O valor retornado pela MisticPay não corresponde ao pedido.");
+  // Criar e consultar devolvem o valor em reais (ex.: 902 = R$ 902,00).
+  if (misticAmountCents(payment.transactionAmount) !== total)
+    throw new Error("O valor retornado pela MisticPay não corresponde ao pedido.");
   return {
     qrCode: payment.qrCodeBase64,
     pixCode: payment.copyPaste,
     expiresAt: null as string | null,
-    status: orderStatus(payment.transactionState),
+    status: misticOrderStatus(payment.transactionState),
     total,
     orderId,
   };
@@ -82,34 +119,61 @@ export async function createPayment(data: MisticPaymentSelection) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const hash = await accessHash(data.accessToken);
   const total = ticketTotal(data.quantities);
+  const items = buildOrderItems(data.quantities, data.abadaSizes);
   const inserted = await supabaseAdmin.from("ticket_orders").insert({
     id: data.orderId,
     access_hash: hash,
-    quantities: data.quantities,
+    quantities: packOrderSelection(data.quantities, items),
     total_cents: total,
     dev_mode: false,
     status: "CREATING",
   });
   if (inserted.error) {
-    const existing = await supabaseAdmin.from("ticket_orders").select("access_hash, provider_id, total_cents, status").eq("id", data.orderId).maybeSingle();
-    if (!existing.data || existing.data.access_hash !== hash || existing.data.total_cents !== total) throw new Error("Não foi possível preparar o pedido.");
-    if (existing.data.provider_id) throw new Error("Este Pix já foi gerado para este pedido. Inicie uma nova seleção para obter outro QR Code.");
-    throw new Error("Este pedido já está em processamento. Aguarde ou inicie uma nova seleção.");
+    const existing = await supabaseAdmin
+      .from("ticket_orders")
+      .select("access_hash, provider_id, total_cents, status")
+      .eq("id", data.orderId)
+      .maybeSingle();
+    if (!existing.data || existing.data.access_hash !== hash || existing.data.total_cents !== total)
+      throw publicError("Não foi possível preparar o pedido.");
+    if (existing.data.provider_id)
+      throw publicError(
+        "Este Pix já foi gerado para este pedido. Inicie uma nova seleção para obter outro QR Code.",
+      );
+    throw publicError("Este pedido já está em processamento. Aguarde ou inicie uma nova seleção.");
   }
   try {
-    const payment = createSchema.parse(await provider("/transactions/create", {
-      amount: Number((total / 100).toFixed(2)),
-      payerName: data.payerName,
-      payerDocument: data.payerDocument,
-      description: `Bloco do Gorila - pedido ${data.orderId}`,
-      transactionId: data.orderId,
-    }));
+    const payment = createSchema.parse(
+      await provider("/transactions/create", {
+        amount: Number((total / 100).toFixed(2)),
+        payerName: data.payerName,
+        payerDocument: data.payerDocument,
+        description: `Bloco do Gorila - pedido ${data.orderId}`,
+        transactionId: data.orderId,
+      }),
+    );
     const result = paymentResult(payment.data, total, data.orderId);
-    const updated = await supabaseAdmin.from("ticket_orders").update({ provider_id: String(payment.data.transactionId), status: result.status, dev_mode: false }).eq("id", data.orderId).eq("access_hash", hash);
-    if (updated.error) throw new Error("O Pix foi preparado, mas não foi possível registrar o pedido. Não tente pagar novamente.");
-    return result;
+    const updated = await supabaseAdmin
+      .from("ticket_orders")
+      .update({
+        provider_id: String(payment.data.transactionId),
+        status: result.status,
+        dev_mode: false,
+      })
+      .eq("id", data.orderId)
+      .eq("access_hash", hash);
+    if (updated.error)
+      throw publicError(
+        "O Pix foi preparado, mas não foi possível registrar o pedido. Não tente pagar novamente.",
+      );
+    return { ...result, items };
   } catch (error) {
-    await supabaseAdmin.from("ticket_orders").update({ status: "FAILED" }).eq("id", data.orderId).eq("access_hash", hash).is("provider_id", null);
+    await supabaseAdmin
+      .from("ticket_orders")
+      .update({ status: "FAILED" })
+      .eq("id", data.orderId)
+      .eq("access_hash", hash)
+      .is("provider_id", null);
     throw error;
   }
 }
@@ -118,15 +182,58 @@ export async function checkPayment(data: PaymentAccess) {
   authorization();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const hash = await accessHash(data.accessToken);
-  const order = await supabaseAdmin.from("ticket_orders").select("provider_id, total_cents, dev_mode").eq("id", data.orderId).eq("access_hash", hash).maybeSingle();
-  if (order.error || !order.data?.provider_id || order.data.dev_mode !== false) throw new Error("Pedido não encontrado ou acesso inválido.");
-  const transaction = await getTransaction(order.data.provider_id);
-  if (String(transaction.transactionId) !== order.data.provider_id) throw new Error("A transação retornada não corresponde ao pedido.");
+  const order = await supabaseAdmin
+    .from("ticket_orders")
+    .select("provider_id, total_cents, dev_mode, status")
+    .eq("id", data.orderId)
+    .eq("access_hash", hash)
+    .maybeSingle();
+  if (order.error || !order.data?.provider_id || order.data.dev_mode !== false)
+    throw publicError("Pedido não encontrado ou acesso inválido.");
+  const previousStatus = order.data.status;
+  if (previousStatus === "PAID") return { paid: true, status: "PAID" as const };
+  // Como enviamos um transactionId customizado (o id do pedido), a consulta usa esse id.
+  const transaction = await getTransaction(data.orderId, order.data.provider_id);
+  if (
+    !matchesMisticTransaction(
+      String(transaction.transactionId),
+      order.data.provider_id,
+      data.orderId,
+    )
+  )
+    throw new Error("A transação retornada não corresponde ao pedido.");
   const amountCents = misticAmountCents(transaction.value);
-  if (amountCents !== order.data.total_cents) throw new Error("O pagamento não corresponde ao valor do pedido.");
-  const paid = verifiedMisticPayment({ state: transaction.transactionState, amountCents }, order.data.total_cents);
-  const status = paid ? "PAID" : transaction.transactionState === "COMPLETO" ? "REVIEW" : orderStatus(transaction.transactionState);
-  const updated = await supabaseAdmin.from("ticket_orders").update({ status }).eq("id", data.orderId).eq("access_hash", hash);
-  if (updated.error) throw new Error("Não foi possível registrar a confirmação. Tente verificar novamente.");
-  return { paid, status };
+  // Valor divergente nunca libera ingressos: se a MisticPay disser COMPLETO, o pedido vai para conferência.
+  const result = misticPaymentStatus(
+    transaction.transactionState,
+    amountCents,
+    order.data.total_cents,
+  );
+  const statusUpdate = nextOrderStatus(previousStatus, result.status);
+  if (!statusUpdate) return { paid: true, status: "PAID" as const };
+  // O polling é frequente: não grava no banco quando o status não mudou.
+  if (statusUpdate === previousStatus) return result;
+  const update = supabaseAdmin
+    .from("ticket_orders")
+    .update({ status: statusUpdate })
+    .eq("id", data.orderId)
+    .eq("access_hash", hash);
+  const updated = await (statusUpdate === "PAID"
+    ? update.select("status")
+    : update.neq("status", "PAID").select("status"));
+  if (updated.error)
+    throw new Error("Não foi possível registrar a confirmação. Tente verificar novamente.");
+  const storedStatus = updated.data?.[0]?.status;
+  if (storedStatus === "PAID") return { paid: true, status: "PAID" as const };
+  if (storedStatus === undefined) {
+    // Outra verificação pode ter marcado o pedido como pago entre a leitura e a gravação.
+    const current = await supabaseAdmin
+      .from("ticket_orders")
+      .select("status")
+      .eq("id", data.orderId)
+      .eq("access_hash", hash)
+      .maybeSingle();
+    if (current.data?.status === "PAID") return { paid: true, status: "PAID" as const };
+  }
+  return result;
 }

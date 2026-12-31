@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ticketGroups, ticketTotal } from "@/lib/ticket-selection";
+import { abadaQuantity, ticketGroups, ticketTotal } from "@/lib/ticket-selection";
 
 describe("Total dos ingressos", () => {
   it("inclui preço e taxa do Lounge de segunda", () => { expect(ticketTotal({ "segunda-lounge": 1 })).toBe(24200); });
@@ -29,4 +29,8 @@ describe("Total dos ingressos", () => {
   it("soma sábado e domingo mantendo as quantidades por dia", () => { expect(ticketTotal({ "sabado-vip": 1, "domingo-vip": 2 })).toBe(23100); });
   it("soma quantidades de grupos diferentes", () => { expect(ticketTotal({ "passaporte-lounge": 2, "sabado-vip": 1 })).toBe(188100); });
   it("não permite quantidade negativa no total", () => { expect(ticketTotal({ "sabado-lounge": -1 })).toBe(0); });
+  it("conta um abadá por passaporte, abadá avulso e combo", () => {
+    expect(abadaQuantity({ "passaporte-lounge": 1, "passaporte-vip": 2, "sabado-vip": 3, "loja-abada": 1, "loja-copo": 2, "loja-combo": 1 })).toBe(5);
+    expect(abadaQuantity({ "sabado-vip": 2, "loja-copo": 1 })).toBe(0);
+  });
 });
