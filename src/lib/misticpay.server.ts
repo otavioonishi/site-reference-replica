@@ -12,8 +12,10 @@ import { accessHash } from "./order-access.server";
 import { ticketTotal } from "./ticket-selection";
 import { buildOrderItems, packOrderSelection } from "./ticket-delivery";
 import { publicError } from "./public-error";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const API_BASE = "https://api.misticpay.com/api";
+const PROVIDER_TIMEOUT_MS = 20_000;
 
 const createSchema = z.object({
   data: z.object({
@@ -51,12 +53,22 @@ function authorization() {
 }
 
 async function provider(path: string, body: object) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    method: "POST",
-    headers: { Authorization: authorization(), "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(25000),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { Authorization: authorization(), "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    });
+  } catch (error) {
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      throw publicError("A MisticPay demorou para responder. Tente novamente.");
+    }
+    throw publicError(
+      "Não foi possível conectar à MisticPay. Verifique sua internet e tente novamente.",
+    );
+  }
   const payload = (await response.json().catch(() => null)) as {
     message?: string;
     error?: unknown;
@@ -114,12 +126,38 @@ function paymentResult(payment: MisticTransaction, total: number, orderId: strin
   };
 }
 
-export async function createPayment(data: MisticPaymentSelection) {
+/** Aquece módulos, conexão com o Supabase e DNS/TLS da MisticPay enquanto o pagador preenche os dados. */
+export async function preparePayment() {
   authorization();
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  await Promise.allSettled([
+    supabaseAdmin.from("ticket_orders").select("id", { head: true }).limit(1),
+    fetch(`${API_BASE}/`, {
+      method: "HEAD",
+      signal: AbortSignal.timeout(5000),
+      headers: { Authorization: authorization() },
+    }),
+  ]);
+}
+
+function logCreateTiming(
+  orderId: string,
+  timings: { insertMs: number; providerMs: number; updateMs: number; totalMs: number },
+) {
+  if (process.env["NODE_ENV"] !== "production" || timings.totalMs >= 5000) {
+    console.info("MisticPay: tempo para gerar Pix", {
+      order: orderId.slice(0, 8),
+      ...timings,
+    });
+  }
+}
+
+export async function createPayment(data: MisticPaymentSelection) {
+  const startedAt = Date.now();
+  authorization();
   const hash = await accessHash(data.accessToken);
   const total = ticketTotal(data.quantities);
   const items = buildOrderItems(data.quantities, data.abadaSizes);
+  const insertStartedAt = Date.now();
   const inserted = await supabaseAdmin.from("ticket_orders").insert({
     id: data.orderId,
     access_hash: hash,
@@ -128,6 +166,7 @@ export async function createPayment(data: MisticPaymentSelection) {
     dev_mode: false,
     status: "CREATING",
   });
+  const insertMs = Date.now() - insertStartedAt;
   if (inserted.error) {
     const existing = await supabaseAdmin
       .from("ticket_orders")
@@ -143,6 +182,7 @@ export async function createPayment(data: MisticPaymentSelection) {
     throw publicError("Este pedido já está em processamento. Aguarde ou inicie uma nova seleção.");
   }
   try {
+    const providerStartedAt = Date.now();
     const payment = createSchema.parse(
       await provider("/transactions/create", {
         amount: Number((total / 100).toFixed(2)),
@@ -152,7 +192,9 @@ export async function createPayment(data: MisticPaymentSelection) {
         transactionId: data.orderId,
       }),
     );
+    const providerMs = Date.now() - providerStartedAt;
     const result = paymentResult(payment.data, total, data.orderId);
+    const updateStartedAt = Date.now();
     const updated = await supabaseAdmin
       .from("ticket_orders")
       .update({
@@ -162,10 +204,17 @@ export async function createPayment(data: MisticPaymentSelection) {
       })
       .eq("id", data.orderId)
       .eq("access_hash", hash);
+    const updateMs = Date.now() - updateStartedAt;
     if (updated.error)
       throw publicError(
         "O Pix foi preparado, mas não foi possível registrar o pedido. Não tente pagar novamente.",
       );
+    logCreateTiming(data.orderId, {
+      insertMs,
+      providerMs,
+      updateMs,
+      totalMs: Date.now() - startedAt,
+    });
     return { ...result, items };
   } catch (error) {
     await supabaseAdmin
@@ -180,7 +229,6 @@ export async function createPayment(data: MisticPaymentSelection) {
 
 export async function checkPayment(data: PaymentAccess) {
   authorization();
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const hash = await accessHash(data.accessToken);
   const order = await supabaseAdmin
     .from("ticket_orders")

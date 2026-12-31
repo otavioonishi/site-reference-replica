@@ -19,6 +19,24 @@ export const createMisticPayment = createServerFn({ method: "POST" })
     }
   });
 
+export const prepareMisticPayment = createServerFn({ method: "POST" })
+  .inputValidator((data) => {
+    if (!data || typeof data !== "object") throw new Error("Requisição inválida");
+    return {};
+  })
+  .handler(async () => {
+    try {
+      const { enforceRateLimit } = await import("./rate-limit.server");
+      const limited = enforceRateLimit("checkPayment");
+      if (!limited.ok) return { ok: false as const };
+      const { preparePayment } = await import("./misticpay.server");
+      await preparePayment();
+      return { ok: true as const };
+    } catch {
+      return { ok: false as const };
+    }
+  });
+
 export const checkMisticPayment = createServerFn({ method: "POST" })
   .inputValidator((data) => paymentAccessSchema.parse(data))
   .handler(async ({ data }) => {

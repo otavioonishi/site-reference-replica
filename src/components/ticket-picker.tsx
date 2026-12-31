@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
-import { createMisticPayment, checkMisticPayment } from "@/lib/misticpay.functions";
+import {
+  createMisticPayment,
+  checkMisticPayment,
+  prepareMisticPayment,
+} from "@/lib/misticpay.functions";
 import { getOrderTickets } from "@/lib/ticket-delivery.functions";
 import type { IssuedTicket, OrderItemSnapshot, ReceiptItem } from "@/lib/ticket-delivery";
 import {
@@ -81,8 +85,10 @@ export function TicketPicker() {
   const [ticketsOpen, setTicketsOpen] = useState(false);
   const [issued, setIssued] = useState<IssuedDelivery | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [slowCreation, setSlowCreation] = useState(false);
   const createPayment = useServerFn(createMisticPayment);
   const checkPayment = useServerFn(checkMisticPayment);
+  const preparePayment = useServerFn(prepareMisticPayment);
   const loadTickets = useServerFn(getOrderTickets);
   const activeOrderRef = useRef<string | null>(null);
   const paidRef = useRef(false);
@@ -91,7 +97,10 @@ export function TicketPicker() {
     setPaid(value);
   }
   const creation = useMutation({
-    mutationFn: (variables: { data: MisticPaymentSelection }) => createPayment(variables),
+    mutationFn: async (variables: { data: MisticPaymentSelection }) => {
+      const signal = AbortSignal.timeout(30_000);
+      return createPayment({ ...variables, signal });
+    },
     onSuccess: (result, variables) => {
       if (result.ok) {
         const stored: StoredPayment = {
@@ -106,7 +115,12 @@ export function TicketPicker() {
         setMessage("");
       } else setMessage(result.error);
     },
-    onError: () => setMessage("Não foi possível preparar o pagamento. Tente novamente."),
+    onError: (error) =>
+      setMessage(
+        error instanceof Error && error.name === "TimeoutError"
+          ? "O pagamento demorou para responder. Confira sua conexão e tente novamente."
+          : "Não foi possível preparar o pagamento. Tente novamente.",
+      ),
   });
   const confirmation = useMutation({
     mutationFn: (variables: { data: PaymentAccess }) => checkPayment(variables),
@@ -163,6 +177,22 @@ export function TicketPicker() {
     setPayment(stored);
     updatePaid(stored.status === "PAID");
   }, []);
+
+  const creating = creation.isPending;
+  useEffect(() => {
+    if (!payerOpen || payment) return;
+    // Aquece o módulo e o cliente do Supabase enquanto o pagador preenche os dados.
+    void preparePayment({ data: {} }).catch(() => undefined);
+  }, [payerOpen, payment, preparePayment]);
+
+  useEffect(() => {
+    if (!creating) {
+      setSlowCreation(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowCreation(true), 4000);
+    return () => clearTimeout(timer);
+  }, [creating]);
 
   const resumeOrderId = payment?.orderId;
   const resumeAccessToken = payment?.accessToken;
@@ -617,63 +647,71 @@ export function TicketPicker() {
               A MisticPay precisa do nome e do CPF do pagador para emitir o Pix. Os dados são usados
               apenas para criar a cobrança.
             </p>
-            <div className="ticket-payer-form">
-              <div>
-                <label htmlFor="payer-name">Nome completo</label>
-                <input
-                  id="payer-name"
-                  type="text"
-                  autoComplete="name"
-                  value={payerName}
-                  onChange={(event) => setPayerName(event.target.value)}
-                  maxLength={120}
-                  disabled={creation.isPending}
-                  placeholder="Nome como no documento"
-                />
-              </div>
-              <div>
-                <label htmlFor="payer-document">CPF</label>
-                <input
-                  id="payer-document"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={payerDocument}
-                  onChange={(event) => setPayerDocument(formatCpf(event.target.value))}
-                  disabled={creation.isPending}
-                  placeholder="000.000.000-00"
-                />
-              </div>
-              {payerDocumentDigits.length === 11 && !payerDocumentValid && (
-                <p className="ticket-field-error" role="alert">
-                  CPF inválido. Confira os números.
+            {creating ? (
+              <div className="ticket-creating" role="status" aria-live="polite" aria-busy="true">
+                <span className="ticket-spinner" aria-hidden="true" />
+                <strong>
+                  {slowCreation ? "A MisticPay ainda está respondendo…" : "Gerando seu Pix…"}
+                </strong>
+                <p>
+                  Estamos reservando seu pedido e criando o QR Code. Isso pode levar alguns
+                  segundos.
                 </p>
-              )}
-            </div>
-            <button
-              className="dialog-action"
-              disabled={
-                creation.isPending ||
-                !sizesComplete ||
-                payerName.trim().length < 3 ||
-                !payerDocumentValid
-              }
-              onClick={() => {
-                setMessage("");
-                creation.mutate({
-                  data: {
-                    quantities,
-                    orderId: crypto.randomUUID(),
-                    accessToken: crypto.randomUUID(),
-                    payerName: payerName.trim(),
-                    payerDocument,
-                    abadaSizes: abadaSizesPayload(),
-                  },
-                });
-              }}
-            >
-              {creation.isPending ? "Gerando Pix…" : "Gerar Pix"}
-            </button>
+              </div>
+            ) : (
+              <>
+                <div className="ticket-payer-form">
+                  <div>
+                    <label htmlFor="payer-name">Nome completo</label>
+                    <input
+                      id="payer-name"
+                      type="text"
+                      autoComplete="name"
+                      value={payerName}
+                      onChange={(event) => setPayerName(event.target.value)}
+                      maxLength={120}
+                      placeholder="Nome como no documento"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="payer-document">CPF</label>
+                    <input
+                      id="payer-document"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      value={payerDocument}
+                      onChange={(event) => setPayerDocument(formatCpf(event.target.value))}
+                      placeholder="000.000.000-00"
+                    />
+                  </div>
+                  {payerDocumentDigits.length === 11 && !payerDocumentValid && (
+                    <p className="ticket-field-error" role="alert">
+                      CPF inválido. Confira os números.
+                    </p>
+                  )}
+                </div>
+                <button
+                  className="dialog-action"
+                  disabled={!sizesComplete || payerName.trim().length < 3 || !payerDocumentValid}
+                  onClick={() => {
+                    setMessage("");
+                    creation.mutate({
+                      data: {
+                        quantities,
+                        orderId: crypto.randomUUID(),
+                        accessToken: crypto.randomUUID(),
+                        payerName: payerName.trim(),
+                        payerDocument,
+                        abadaSizes: abadaSizesPayload(),
+                      },
+                    });
+                  }}
+                >
+                  Gerar Pix
+                </button>
+              </>
+            )}
           </>
         ) : selected ? (
           <>

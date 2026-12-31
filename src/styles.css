@@ -1070,6 +1070,45 @@ a:focus-visible {
   color: var(--destructive);
   font-size: 12px;
 }
+.ticket-creating {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 230px;
+  padding: 18px 0;
+  text-align: center;
+}
+.ticket-creating strong {
+  color: var(--foreground);
+  font-size: 16px;
+}
+.ticket-creating p {
+  max-width: 360px;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ticket-spinner {
+  width: 38px;
+  height: 38px;
+  border: 4px solid color-mix(in oklch, var(--primary) 18%, transparent);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: ticket-spin 0.9s linear infinite;
+}
+@keyframes ticket-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticket-spinner {
+    animation-duration: 2s;
+  }
+}
 .ticket-pix-copy-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
