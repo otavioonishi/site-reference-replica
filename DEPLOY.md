@@ -1,6 +1,8 @@
 # Hospedagem própria
 
-O app precisa de **runtime Node** (não é site estático): as server functions falam com a MisticPay e com o Supabase no servidor.
+O app precisa de um **servidor** (não é site estático): as server functions falam com a MisticPay e com o Supabase no servidor.
+
+> **Vai hospedar na Cloudflare Workers (grátis)?** Vá direto à seção **6. Cloudflare Workers**.
 
 ## 1. Banco Supabase próprio
 
@@ -122,3 +124,51 @@ CMD ["node", ".output/server/index.mjs"]
 ```
 
 Configure as variáveis de ambiente na plataforma (ou passe `--env-file` no Docker). Na VPS, use Caddy/Nginx na frente para HTTPS e para o proxy dos assets; em Railway/Render, aponte o domínio para o serviço e mantenha o proxy de `/__l5e/assets-v1/*` (ou troque os `url` dos `.asset.json` para a URL absoluta do host de assets).
+
+## 6. Cloudflare Workers (hospedagem grátis)
+
+O build já gera o formato certo para Workers. O arquivo `wrangler.jsonc` na raiz aponta o Worker
+para `.output/server/index.mjs` e os arquivos estáticos para `.output/public`.
+
+### 6.1 Pré-requisitos
+
+- Conta grátis no [Supabase](https://supabase.com) com a tabela `ticket_orders` criada (seção 1).
+- Código no GitHub: conecte o projeto do Lovable a um repositório.
+- Conta grátis no [Cloudflare](https://dash.cloudflare.com).
+
+### 6.2 Criar o Worker
+
+1. No painel da Cloudflare, abra **Compute (Workers & Pages) → Create → Import a repository** e
+   escolha o repositório do projeto.
+2. **Build command:** `npm run build`
+3. **Deploy command:** `npx wrangler deploy`
+4. Se a Cloudflare perguntar o *framework preset*, escolha **None**.
+5. Confirme o deploy. O site fica em um endereço `*.workers.dev` com HTTPS grátis.
+
+### 6.3 Variáveis e segredos
+
+Abra o Worker em **Settings → Variables and Secrets** e cadastre:
+
+| Nome                            | Tipo      | Valor                                        |
+| ------------------------------- | --------- | -------------------------------------------- |
+| `VITE_SUPABASE_URL`             | Variable  | `Project URL` do Supabase                    |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Variable  | `Publishable key` (`sb_publishable_...`)     |
+| `SUPABASE_URL`                  | Secret    | `Project URL` do Supabase                    |
+| `SUPABASE_PUBLISHABLE_KEY`      | Secret    | `Publishable key`                            |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Secret    | `Secret key` (`sb_secret_...`)               |
+| `MISTICPAY_PUBLIC_KEY`          | Secret    | chave `pk_...` da MisticPay                  |
+| `MISTICPAY_SECRET_KEY`          | Secret    | chave `sk_...` da MisticPay                  |
+
+Depois de salvar, clique em **Redeploy** para o site subir já com as chaves.
+
+### 6.4 Testar um Pix real
+
+Abra o endereço `*.workers.dev`, compre o item mais barato da **Loja**, pague o Pix e confirme se a
+tela vira **Pagamento aprovado** e libera os ingressos em PDF.
+
+Deixe **API → IPs autorizados** vazio no painel da MisticPay: a Cloudflare usa IPs dinâmicos, e uma
+lista preenchida faz toda cobrança falhar com `401`.
+
+### 6.5 Atualizações
+
+Cada `git push` no repositório reconstrói e republica o Worker automaticamente.

@@ -23,3 +23,4 @@
 - [x] Baixar ingressos em PDF gerado pelo próprio site, com QR de cada ingresso/voucher e comprovante dos itens sem QR, além da opção de imprimir.
 - [x] Preparar o pagamento real — limite de tentativas nas funções abertas, Pix expirado/cancelado tratado como falha com novo Pix preservando a seleção e diagnóstico de configuração em `npm run check:payment`.
 - [x] Revisão de segurança do pagamento — limite de tentativas resistente a `X-Forwarded-For` forjado, status `PAID` sem regressão, erros internos não expostos ao cliente e cabeçalhos de segurança nas respostas.
+- [ ] Publicar na Cloudflare Workers — `wrangler.jsonc` pronto; aguardando conta na Cloudflare, repositório no GitHub e Supabase próprio com as variáveis cadastradas.

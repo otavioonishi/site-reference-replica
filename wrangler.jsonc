@@ -1,0 +1,14 @@
+{
+  // Deploy na Cloudflare Workers (plano gratis).
+  // O build do projeto (preset `cloudflare` do Nitro) gera:
+  //   .output/server/index.mjs  -> codigo do Worker
+  //   .output/public/           -> arquivos estaticos do site (JS, CSS, imagens)
+  "name": "bloco-do-gorila",
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2025-07-13",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".output/public",
+    "binding": "ASSETS"
+  }
+}
