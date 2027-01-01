@@ -128,7 +128,8 @@ Configure as variáveis de ambiente na plataforma (ou passe `--env-file` no Dock
 ## 6. Cloudflare Workers (hospedagem grátis)
 
 O build já gera o formato certo para Workers. O arquivo `wrangler.jsonc` na raiz aponta o Worker
-para `.output/server/index.mjs` e os arquivos estáticos para `.output/public`.
+para `dist/server/index.mjs` e os arquivos estáticos para `dist/client` (o build também gera
+`dist/server/wrangler.json`, que o `wrangler deploy` usa automaticamente).
 
 ### 6.1 Pré-requisitos
 
@@ -160,6 +161,10 @@ Abra o Worker em **Settings → Variables and Secrets** e cadastre:
 | `MISTICPAY_SECRET_KEY`          | Secret    | chave `sk_...` da MisticPay                  |
 
 Depois de salvar, clique em **Redeploy** para o site subir já com as chaves.
+
+As cinco chaves do tipo **Secret** são as que o pagamento usa; cadastre-as sempre como **Secret**.
+O `bun.lock` e o `package-lock.json` precisam acompanhar o `package.json`: a Cloudflare instala com
+`bun install --frozen-lockfile` e recusa o deploy se o `bun.lock` estiver desatualizado.
 
 ### 6.4 Testar um Pix real
 

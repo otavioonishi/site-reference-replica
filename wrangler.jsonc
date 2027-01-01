@@ -1,14 +1,18 @@
 {
   // Deploy na Cloudflare Workers (plano gratis).
   // O build do projeto (preset `cloudflare` do Nitro) gera:
-  //   .output/server/index.mjs  -> codigo do Worker
-  //   .output/public/           -> arquivos estaticos do site (JS, CSS, imagens)
+  //   dist/server/index.mjs  -> codigo do Worker
+  //   dist/client/           -> arquivos estaticos do site (JS, CSS, imagens)
+  // e tambem dist/server/wrangler.json, que o `wrangler deploy` usa no lugar de
+  // `main` e `assets` abaixo (nome, datas e `keep_vars` vem deste arquivo).
   "name": "bloco-do-gorila",
-  "main": ".output/server/index.mjs",
+  "main": "dist/server/index.mjs",
   "compatibility_date": "2025-07-13",
   "compatibility_flags": ["nodejs_compat"],
+  // Mantem as variaveis cadastradas no painel da Cloudflare a cada novo deploy.
+  "keep_vars": true,
   "assets": {
-    "directory": ".output/public",
+    "directory": "dist/client",
     "binding": "ASSETS"
   }
 }
