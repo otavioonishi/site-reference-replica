@@ -24,3 +24,4 @@
 - [x] Preparar o pagamento real — limite de tentativas nas funções abertas, Pix expirado/cancelado tratado como falha com novo Pix preservando a seleção e diagnóstico de configuração em `npm run check:payment`.
 - [x] Revisão de segurança do pagamento — limite de tentativas resistente a `X-Forwarded-For` forjado, status `PAID` sem regressão, erros internos não expostos ao cliente e cabeçalhos de segurança nas respostas.
 - [ ] Publicar na Cloudflare Workers — `wrangler.jsonc` pronto; aguardando conta na Cloudflare, repositório no GitHub e Supabase próprio com as variáveis cadastradas.
+- [x] Melhorar confirmação, visualização e PDF da entrega, distinguindo ingresso, abadá e loja; testes e download verificados com pedido simulado em 1280, 390 e 320 px, sem criar cobrança real.

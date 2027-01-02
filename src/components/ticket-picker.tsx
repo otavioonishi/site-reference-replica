@@ -39,6 +39,7 @@ import domingo from "@/assets/ingresso-domingo.asset.json";
 import segunda from "@/assets/ingresso-segunda.asset.json";
 import terca from "@/assets/ingresso-terca.asset.json";
 import loja from "@/assets/ingresso-loja.asset.json";
+import { TicketDeliveryView } from "./ticket-delivery-view";
 
 class PaymentTimeoutError extends Error {}
 
@@ -404,15 +405,15 @@ export function TicketPicker() {
             <div className="ticket-payment-heading">
               <div>
                 <span className="ticket-test-badge">PIX · MISTICPAY</span>
-                <h2 id="ticket-title">{paid ? "Pagamento confirmado" : "Pague com Pix"}</h2>
+                <h2 id="ticket-title">{paid ? (ticketsOpen ? "Seus ingressos" : "Compra confirmada!") : "Pague com Pix"}</h2>
               </div>
               <QrCode size={28} aria-hidden="true" />
             </div>
-            <p>As taxas já estão incluídas. Confira o valor antes de concluir o pagamento.</p>
+            <p>{paid ? "Tudo certo com o pagamento. Agora guarde os documentos do seu pedido." : "As taxas já estão incluídas. Confira o valor antes de concluir o pagamento."}</p>
             {paid ? (
               ticketsOpen ? (
                 <>
-                  <div className="ticket-detail-heading">
+                  <div className="delivery-back-heading">
                     <button
                       className="ticket-back"
                       aria-label="Voltar ao resumo do pagamento"
@@ -420,55 +421,9 @@ export function TicketPicker() {
                     >
                       <ArrowLeft size={20} />
                     </button>
-                    <h2 id="ticket-title">Seus ingressos</h2>
+                    <span>Voltar à confirmação</span>
                   </div>
-                  <p>
-                    Apresente o QR Code de cada ingresso e de cada voucher de abadá. Você também
-                    pode baixar o PDF dos ingressos ou imprimir esta página.
-                  </p>
-                  <div className="ticket-delivery">
-                    {issued && issued.tickets.length > 0 && (
-                      <div className="ticket-passes">
-                        {issued.tickets.map((ticket) => (
-                          <article className="ticket-pass" key={ticket.code}>
-                            <img
-                              src={ticket.qrCode}
-                              alt={`QR Code ${ticket.kind === "abada" ? "do voucher de abadá" : "do ingresso"} ${ticket.code}`}
-                              width="160"
-                              height="160"
-                            />
-                            <div>
-                              <strong>
-                                {ticket.kind === "abada"
-                                  ? `Retirada de abadá — Tamanho ${ticket.abadaSize ?? "a confirmar"}`
-                                  : `${ticket.name}${ticket.suffix}`}
-                              </strong>
-                              <span>
-                                {ticket.kind === "abada"
-                                  ? `${ticket.name}${ticket.suffix} · Voucher ${ticket.index}`
-                                  : `Ingresso ${ticket.index}`}
-                              </span>
-                              <code>{ticket.code}</code>
-                            </div>
-                          </article>
-                        ))}
-                      </div>
-                    )}
-                    {issued && issued.receiptItems.length > 0 && (
-                      <div className="ticket-receipts">
-                        <h3>Também faz parte do pedido</h3>
-                        {issued.receiptItems.map((item) => (
-                          <p key={item.ticketId}>
-                            <strong>
-                              {item.quantity} × {item.name}
-                              {item.suffix}
-                            </strong>
-                            <span>Apresente este comprovante na loja do evento para retirar.</span>
-                          </p>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  {issued && <TicketDeliveryView delivery={issued} />}
                   <div className="ticket-download-actions">
                     <button
                       className="dialog-action"
@@ -486,11 +441,12 @@ export function TicketPicker() {
                   </div>
                 </>
               ) : (
-                <div className="ticket-paid" role="status">
+                <div className="ticket-paid delivery-confirmation" role="status">
                   <Check size={28} />
                   <div>
                     <strong>Pagamento aprovado</strong>
-                    <p>A MisticPay confirmou o valor total deste pedido.</p>
+                    <p>Seu pedido foi pago por Pix. Veja seus ingressos e os comprovantes de retirada no botão abaixo.</p>
+                    <div className="delivery-order"><span>Pedido</span><code>{payment.orderId}</code><span>Total pago, com taxas</span><strong>{money(payment.total)}</strong></div>
                     <button
                       className="dialog-action ticket-delivery-action"
                       disabled={delivery.isPending}
@@ -502,6 +458,7 @@ export function TicketPicker() {
                     >
                       {delivery.isPending ? "Preparando ingressos…" : "Ver meus ingressos"}
                     </button>
+                    <p className="delivery-confirmation-note">Depois de abrir, baixe o PDF para guardar no celular ou imprimir. A retirada de abadás e dos itens da loja aparece separada da entrada.</p>
                   </div>
                 </div>
               )
